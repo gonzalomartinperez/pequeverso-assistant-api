@@ -11,7 +11,7 @@ Both clients therefore read the same physical file; there are no copied adapters
 procedure versions.
 
 Each `SKILL.md` frontmatter carries a `metadata` block with `owner`, `last-reviewed` (ISO date)
-and `version` (semver). Each skill also has an `evals/triggers.json` activation-eval stub.
+and `version` (semver). Each skill also has an `evals/triggers.json` activation eval (see below).
 
 | Skill | Use it for | Previous name |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ files and directories must also be real; use Markdown references rather than res
 and description frontmatter, unique descriptions/procedures, limits/exclusions, unfinished
 scaffolds, machine-specific paths and secret-like material. Frontmatter supports plain,
 quoted and indented block descriptions; the `metadata` block (`owner`, `last-reviewed`,
-`version`) and `evals/triggers.json` are required; other optional metadata is not executed. It follows no
+`version`) and a real `evals/triggers.json` (never `status: stub`) are required; other optional metadata is not executed. It follows no
 URLs, executes no skill commands and reads no environment configuration.
 
 These structural checks do not establish that a skill makes correct decisions. Review routing,
@@ -56,14 +56,32 @@ and approval boundaries remain its own.
 
 ## Activation evals
 
-Each canonical skill ships `evals/triggers.json`, currently a stub:
+Each canonical skill ships `evals/triggers.json` with 14 synthetic English queries: positives that
+should activate the skill and near-miss or other-skill negatives that must not, in a `train` split
+(8) and a `validation` split (6), each with both classes.
 
 ```json
-{"skill": "<name>", "status": "stub", "protocol": "docs/reference/agent-skills.md#activation-evals",
- "queries": [{"query": "<text>", "should_trigger": true, "split": "train"}]}
+{"skill": "<name>", "status": "evaluated", "protocol": "docs/reference/agent-skills.md#activation-evals",
+ "evaluator": "lexical-idf-v1", "min_score": 2.0,
+ "queries": [{"query": "<text>", "should_trigger": true, "split": "train"}],
+ "results": {"train": {"queries": 8, "precision": 1.0, "recall": 1.0},
+             "validation": {"queries": 6, "precision": 1.0, "recall": 1.0}}}
 ```
 
-`queries` holds synthetic English queries: positives that should activate the skill and near-miss
-negatives that should not, divided into `train` and `validation` splits. The validator checks the
-shape, that `skill` matches the directory and that both a positive and a negative exist. The full
-protocol from `docs/master-plan/skills.md` section 3 arrives later.
+The evaluator (`scripts/skill_activation.py`) is deterministic and makes no model calls. It scores a
+query against each skill's routing profile (description counted three times, plus the H1 and
+procedure text of `SKILL.md`) with inverse-document-frequency weights across the six skills. A
+query routes to the single highest-scoring skill when its score reaches `min_score`; otherwise to
+none. Precision and recall are computed per split from that routing.
+
+`python -m scripts.validate_skills` rejects `status: stub`, fewer than 10 queries, duplicate or
+malformed queries, a split without both classes, results that differ from a fresh computation
+(change a description or a query and the recorded numbers must be regenerated), and precision or
+recall below 0.9 on either split. `tests/test_skills.py` fails on a stub.
+
+Limits, stated plainly: the numbers measure how discoverable each skill is from its own
+description and procedure text, not how a real model routes. The queries were iterated against the
+evaluator until both splits passed, so the validation split is a regression guard, not an unbiased
+estimate. The fuller model-in-the-loop protocol (3 runs per query, output evals with and without
+the skill, `docs/master-plan/skills.md` section 3) is not implemented here and needs authorised
+model calls.

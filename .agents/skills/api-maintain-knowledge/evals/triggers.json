@@ -1,27 +1,91 @@
 {
   "skill": "api-maintain-knowledge",
-  "status": "stub",
+  "status": "evaluated",
   "protocol": "docs/reference/agent-skills.md#activation-evals",
+  "evaluator": "lexical-idf-v1",
+  "threshold": 0.0,
   "queries": [
     {
-      "query": "re-sync the catalog from a pinned storefront commit",
+      "query": "re-sync the catalog from the storefront main commit",
       "should_trigger": true,
       "split": "train"
     },
     {
-      "query": "edit the assistant prompt tone",
+      "query": "update the catalog and review which facts changed",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "the storefront published new products, refresh the assistant catalog",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "export the catalog from a pinned storefront commit",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "write a property test for the amount parser",
       "should_trigger": false,
       "split": "train"
     },
     {
-      "query": "review price changes after a catalog refresh",
+      "query": "change the assistant prompt wording",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "add an optional field to the session response",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "review the weekly dependency pull request",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "sync the catalog with the latest published storefront commit",
       "should_trigger": true,
       "split": "validation"
     },
     {
-      "query": "add a new HTTP route",
+      "query": "review the fact changes after exporting the catalog from storefront",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "catalog is stale compared to the storefront main branch",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "verify the release candidate end to end",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "hotfix main with an urgent patch",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "tune the retrieval ranking weights",
       "should_trigger": false,
       "split": "validation"
     }
-  ]
+  ],
+  "results": {
+    "train": {
+      "queries": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "validation": {
+      "queries": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
 }

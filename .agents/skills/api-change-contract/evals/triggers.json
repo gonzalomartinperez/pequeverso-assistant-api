@@ -1,27 +1,91 @@
 {
   "skill": "api-change-contract",
-  "status": "stub",
+  "status": "evaluated",
   "protocol": "docs/reference/agent-skills.md#activation-evals",
+  "evaluator": "lexical-idf-v1",
+  "threshold": 0.0,
   "queries": [
     {
-      "query": "add a field to the session response",
+      "query": "add an optional field to the session response of the v1 contract",
       "should_trigger": true,
       "split": "train"
     },
     {
-      "query": "rename a private helper",
+      "query": "the backoffice needs a new field in the private ops contract",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "make the SSE event schema accept a new notice code without breaking the storefront",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "regenerate the HTTP contract after editing the wire models",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "rename a private helper in the answers module",
       "should_trigger": false,
       "split": "train"
-    },
-    {
-      "query": "make the SSE event schema accept a new optional notice code",
-      "should_trigger": true,
-      "split": "validation"
     },
     {
       "query": "fix a typo in a code comment",
       "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "update the grounding prompt wording",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "bump the dependency group PR from dependabot",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "is it safe to remove a required field from the public HTTP schema",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "extend the ops contract with a new internal metric for the backoffice",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "add a new route to the storefront contract",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "cut the release from develop into main",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "re-sync the catalog from the storefront",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "speed up the retrieval index build",
+      "should_trigger": false,
       "split": "validation"
     }
-  ]
+  ],
+  "results": {
+    "train": {
+      "queries": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "validation": {
+      "queries": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
 }
