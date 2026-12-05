@@ -434,7 +434,9 @@ zlib1g 1:1.3.dfsg+really1.3.1-1+b1. A single explicit runtime package upgrade pi
 `zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1` from signed Debian security repositories and removes apt
 lists in the same layer. Since 2026-12-05 the layer also pins `libc6` and `libc-bin` to
 `2.41-12+deb13u5` (glibc CVE-2026-19499 and CVE-2026-5435, fixable High in the Grype gate); drop
-those pins once the base digest ships them. Historically (to 2026-11-14) the same layer pinned
+those pins once the base digest ships them. The layer also pins `libssl3t64`, `openssl` and
+`openssl-provider-legacy` to `3.5.10-1~deb13u1` (OpenSSL fixable High findings in the Grype gate,
+2026-12-05); drop them likewise. Historically (to 2026-11-14) the same layer pinned
 `liblzma5=5.8.1-1+deb13u2`. This fixes [DSA-6549-1](https://security-tracker.debian.org/tracker/DSA-6549-1),
 whose [upstream advisory](https://github.com/tukaani-project/xz/security/advisories/GHSA-5qpq-xqfv-j9pg)
 is HIGH even though the Debian scanner record is UNKNOWN. No general distro upgrade or
