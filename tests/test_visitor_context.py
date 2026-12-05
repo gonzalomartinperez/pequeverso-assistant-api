@@ -168,3 +168,43 @@ def test_flat_context_fields_are_not_accepted(tmp_path: Path) -> None:
             json={"content": "Hola", "opened_path": "/soporte/"},
         )
         assert response.status_code == 422
+
+
+def test_context_value_object_validates_paths_and_presentation_exactly() -> None:
+    assert VisitorContext().empty
+    assert not VisitorContext(presentation="page").empty
+    assert not VisitorContext(opened_path="/").empty
+    assert not VisitorContext(current_path="/").empty
+    # Either path alone is rejected, with the path rule message.
+    for field in ("opened_path", "current_path"):
+        with pytest.raises(ValueError, match=r"^visitor path must be an allowlisted public route$"):
+            VisitorContext(**{field: "/ofertas"})
+        with pytest.raises(ValueError, match=r"^visitor path must be an allowlisted public route$"):
+            VisitorContext(**{field: ""})
+    with pytest.raises(ValueError, match=r"^visitor path must be an allowlisted public route$"):
+        VisitorContext(opened_path="/", current_path="/otra")
+    with pytest.raises(ValueError, match=r"^visitor path must be an allowlisted public route$"):
+        VisitorContext(opened_path="/otra", current_path="/")
+    for presentation in ("compact", "expanded", "page"):
+        assert VisitorContext(presentation=presentation).presentation == presentation
+    for bad in ("full", "", "Compact"):
+        with pytest.raises(ValueError, match=r"^visitor presentation must be an allowed hint$"):
+            VisitorContext(presentation=bad)
+
+
+def test_context_payload_canonicalizes_paths_with_one_trailing_slash() -> None:
+    assert VisitorContext().payload() == {
+        "opened_path": None,
+        "current_path": None,
+        "presentation": None,
+    }
+    assert VisitorContext(opened_path="/", current_path="/soporte").payload() == {
+        "opened_path": "/",
+        "current_path": "/soporte/",
+        "presentation": None,
+    }
+    assert VisitorContext(opened_path="/cookies/", presentation="compact").payload() == {
+        "opened_path": "/cookies/",
+        "current_path": None,
+        "presentation": "compact",
+    }
