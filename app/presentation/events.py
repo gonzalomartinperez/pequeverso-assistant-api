@@ -32,6 +32,22 @@ class RunStartedEvent(_Event):
     )
 
 
+ProgressPhase = Literal["understanding", "reading", "writing", "verifying"]
+
+
+class RunProgressEvent(_Event):
+    """Announce a coarse phase of the run (since 1.7; opt-in with `X-Assistant-Progress: 1`).
+
+    The phase is a closed id, never derived from visitor text; the client owns the wording and may
+    show nothing. Phases only move forward and some may be skipped. This server uses
+    `understanding`, `reading`, `writing` and `verifying`; the contract also reserves
+    `retrieving` and `checking_web` for other deployments.
+    """
+
+    type: Literal["run.progress"] = "run.progress"
+    phase: ProgressPhase
+
+
 class MessageDeltaEvent(_Event):
     """Deliver a provisional fragment of the streamed answer."""
 
@@ -82,6 +98,7 @@ class RunCancelledEvent(_Event):
 
 StreamEvent = Annotated[
     RunStartedEvent
+    | RunProgressEvent
     | MessageDeltaEvent
     | MessageCompletedEvent
     | RunCompletedEvent

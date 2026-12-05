@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pequeverso.invalid/draft/run-progress.schema.json",
-  "title": "run.progress event (DRAFT for contract 1.7, not published)",
+  "$id": "https://pequeverso.invalid/contracts/run-progress.schema.json",
+  "title": "run.progress event (contract 1.7)",
   "type": "object",
   "additionalProperties": false,
   "required": [

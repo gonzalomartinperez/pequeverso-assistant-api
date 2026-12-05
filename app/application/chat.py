@@ -16,7 +16,7 @@ import secrets
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from app.application.answers import (
     UNSUPPORTED_LANGUAGE_ANSWER,
@@ -114,6 +114,16 @@ class AnswerCompleted:
     message: Message
 
 
+Phase = Literal["understanding", "reading", "writing", "verifying"]
+
+
+@dataclass(frozen=True, slots=True)
+class RunProgress:
+    """A coarse phase of the run; never derived from visitor text (assistant-experience 2.2)."""
+
+    phase: Phase
+
+
 @dataclass(frozen=True, slots=True)
 class RunFailed:
     code: FailureCode
@@ -124,7 +134,7 @@ class RunCancelled:
     pass
 
 
-RunEvent = RunStarted | AnswerDelta | AnswerCompleted | RunFailed | RunCancelled
+RunEvent = RunStarted | RunProgress | AnswerDelta | AnswerCompleted | RunFailed | RunCancelled
 
 
 class Run(ABC):
@@ -187,15 +197,18 @@ class _ModelRun(Run):
         self._first_delta_ms: int | None = None
         self._settled = False
         self._replaced = False
+        self._writing = False
         self._prefix = ValidatedStreamPrefix()
 
     async def events(self) -> AsyncIterator[RunEvent]:
         yield RunStarted(self.id, self._user_message)
+        yield RunProgress("understanding")
         # An explicit deadline, checked at every step: each step may resume in a different task,
         # so a task-bound asyncio.timeout() held across yields would never fire.
         deadline = self._started + self._service.limits.run_timeout.total_seconds()
         stream = self._service.composer.compose(self._prepared)
         try:
+            yield RunProgress("reading")
             while True:
                 event = await self._next_or_cancel(stream, deadline)
                 if event is None:
@@ -204,6 +217,9 @@ class _ModelRun(Run):
                 self._web_evidence = self._prepared.web_evidence
                 if isinstance(event, DeltaEvent):
                     if delta := self._validated_delta(event):
+                        if not self._writing:
+                            self._writing = True
+                            yield RunProgress("writing")
                         yield AnswerDelta(delta)
                     continue
                 # Usage is already known: a disconnect at the validated tail must not lose it.
@@ -211,6 +227,7 @@ class _ModelRun(Run):
                 if await self._cancelled_or_late(deadline):
                     yield RunCancelled()
                     return
+                yield RunProgress("verifying")
                 final = self._finalize(event)
                 if delta := self._tracked(self._prefix.finish(final)):
                     yield AnswerDelta(delta)

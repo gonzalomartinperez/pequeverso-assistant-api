@@ -15,6 +15,7 @@ from app.application.chat import (
     RunCancelled,
     RunEvent,
     RunFailed,
+    RunProgress,
     RunStarted,
 )
 from app.domain.errors import RETRYABLE, FailureCode
@@ -24,6 +25,7 @@ from app.presentation.events import (
     RunCancelledEvent,
     RunCompletedEvent,
     RunFailedEvent,
+    RunProgressEvent,
     RunStartedEvent,
 )
 from app.presentation.schemas import MessageOut
@@ -94,7 +96,13 @@ def _safe_blocks(blocks: BlocksFor | None, message: Message) -> Sequence[dict[st
 
 
 def _wire(
-    event: RunEvent, run_id: str, sequence: int, clock: Clock, blocks: BlocksFor | None = None
+    event: RunEvent,
+    run_id: str,
+    sequence: int,
+    clock: Clock,
+    blocks: BlocksFor | None = None,
+    *,
+    progress: bool = False,
 ) -> list[StreamEvent]:
     base = {"run_id": run_id, "timestamp": clock.now()}
     match event:
@@ -106,6 +114,9 @@ def _wire(
                     user_message=MessageOut.of(message) if message else None,
                 )
             ]
+        case RunProgress(phase=phase):
+            # Opt-in: without it the event is dropped and no sequence number is spent.
+            return [RunProgressEvent(**base, sequence=sequence, phase=phase)] if progress else []
         case AnswerDelta(text=text):
             return [MessageDeltaEvent(**base, sequence=sequence, text=text)]
         case AnswerCompleted(message=message):
@@ -132,7 +143,12 @@ def _wire(
 
 
 async def sse_body(
-    run: Run, clock: Clock, heartbeat_seconds: float, *, blocks: BlocksFor | None = None
+    run: Run,
+    clock: Clock,
+    heartbeat_seconds: float,
+    *,
+    blocks: BlocksFor | None = None,
+    progress: bool = False,
 ) -> AsyncGenerator[bytes]:
     """Stream sequenced run events and emit keep-alive comments while waiting."""
     sequence = 0
@@ -153,7 +169,7 @@ async def sse_body(
                 break
             finally:
                 pending = None
-            for wire in _wire(event, run.id, sequence, clock, blocks):
+            for wire in _wire(event, run.id, sequence, clock, blocks, progress=progress):
                 sequence += 1
                 terminal = terminal or wire.type in ("run.completed", "run.failed", "run.cancelled")
                 yield encode(wire)

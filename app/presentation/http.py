@@ -169,7 +169,7 @@ async def _capabilities(s: Services) -> CapabilitiesOut:
     flags = await s.flags.current()
     return CapabilitiesOut(
         blocks=flags.blocks_v2,
-        progress=False,  # until the run.progress slice ships; never advertise a missing feature
+        progress=flags.progress_events,
         memory=False,
         feedback=False,
         web=s.settings.official_help,
@@ -285,6 +285,13 @@ async def post_message(
             "Ignored unless `capabilities.blocks` is true."
         ),
     ] = None,
+    x_assistant_progress: Annotated[
+        str | None,
+        Header(
+            description="Send `1` to receive `run.progress` events (since 1.7). Ignored unless "
+            "`capabilities.progress` is true."
+        ),
+    ] = None,
 ) -> ClosingStreamingResponse:
     """Accept a question with an idempotency key and stream the answer as SSE."""
     _require_json(request)
@@ -312,10 +319,17 @@ async def post_message(
             await asyncio.shield(run.aclose())
             raise
     blocks = None
-    if _opted_in(x_assistant_blocks) and (await s.flags.current()).blocks_v2:
+    flags = await s.flags.current()
+    if _opted_in(x_assistant_blocks) and flags.blocks_v2:
         blocks = partial(message_blocks, s.catalog, s.clock)
     response = ClosingStreamingResponse(
-        sse_body(run, s.clock, s.settings.heartbeat_seconds, blocks=blocks),
+        sse_body(
+            run,
+            s.clock,
+            s.settings.heartbeat_seconds,
+            blocks=blocks,
+            progress=_opted_in(x_assistant_progress) and flags.progress_events,
+        ),
         on_close=run.aclose,
         cleanups=s.cleanups,
         media_type="text/event-stream",

@@ -63,7 +63,7 @@ def test_session_capabilities_follow_the_flags(tmp_path: Path) -> None:
         body = c.post("/api/v1/session", headers=JSON_HEADERS, json={}).json()
     assert body["capabilities"] == {
         "blocks": True,
-        "progress": False,  # no run.progress yet: a flag alone never advertises a missing feature
+        "progress": True,
         "memory": False,
         "feedback": False,
         "web": False,
