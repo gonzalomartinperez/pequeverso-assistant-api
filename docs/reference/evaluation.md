@@ -469,7 +469,7 @@ Two lanes assert how the stream feels, with different clocks:
 
 - **Fixture lane (nightly load, `tests/load/sse_load.py`).** Besides `ttfe` (first event of any kind,
   which is `run.started`), the report carries `ttfd_seconds`: time to the first `message.delta`, or
-  to `message.completed` when no delta was shown. The gate is p95 below 2.0 s; the inter-event gap
+  to `message.completed` when no delta was shown. The gate is p95 below 2.5 s (the assistant-quality plan's starting value) and every completed run must contribute a sample; the inter-event gap
   gate (p95 below 0.5 s) and the scorecard (`ttfd_p95_seconds`) follow the same report. Reports from
   before this change have no `ttfd_seconds` and read as unmeasured, never as zero.
 - **Live lane (`scripts/evaluate_end_to_end.py`, spend-gated).** Each turn result carries

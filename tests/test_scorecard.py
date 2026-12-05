@@ -202,3 +202,9 @@ def test_import_contracts_are_parsed_from_lint_imports(monkeypatch: pytest.Monke
     monkeypatch.setattr(scorecard.subprocess, "run", fake(""))
     by_name = {m.name: m for m in scorecard.static_metrics()}
     assert by_name["import_contracts_broken"].status == "unmeasured"
+
+
+def test_a_load_report_from_before_ttfd_reads_as_unmeasured_not_zero() -> None:
+    old = {k: v for k, v in LOAD.items() if k != "ttfd_seconds"}
+    by_name = {m.name: m for m in scorecard.load_metrics(old)}
+    assert by_name["ttfd_p95_seconds"].status == "unmeasured"

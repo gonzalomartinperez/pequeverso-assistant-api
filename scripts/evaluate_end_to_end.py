@@ -213,6 +213,7 @@ def ask(
     first_visible: float | None = None
     events: list[dict[str, Any]] = []
     stamps: list[float] = []
+    callback_cost: list[float] = []
     with client.stream(
         "POST",
         "/api/v1/messages",
@@ -240,7 +241,8 @@ def ask(
                 if line.startswith("data: "):
                     event = json.loads(line[6:])
                     events.append(event)
-                    stamps.append(perf_counter())  # separate clock: spacing only
+                    arrived = perf_counter()  # separate clock: spacing only
+                    stamps.append(arrived)
                     is_delta = event["type"] == "message.delta"
                     message = event.get("message")
                     visible = (is_delta and bool(event.get("text", "").strip())) or (
@@ -257,6 +259,8 @@ def ask(
                             first_visible = elapsed
                     if on_event:
                         on_event(events)
+                    # The client's own checkpoint write must not count as server silence.
+                    callback_cost.append(perf_counter() - arrived)
         else:
             error = json.loads(response.read())["error"]["code"]
     return {
@@ -265,7 +269,13 @@ def ask(
         "events": events,
         "first_content_seconds": first,
         "first_visible_content_seconds": first_visible,
-        "streaming_ux": streaming_ux(first_visible, [b - a for a, b in pairwise(stamps)]),
+        "streaming_ux": streaming_ux(
+            first_visible,
+            [
+                max(0.0, right - left - spent)
+                for (left, right), spent in zip(pairwise(stamps), callback_cost, strict=False)
+            ],
+        ),
         "duration_seconds": time.monotonic() - started,
     }
 

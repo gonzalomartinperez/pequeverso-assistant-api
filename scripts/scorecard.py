@@ -175,7 +175,7 @@ def golden_metrics(report: dict[str, Any] | None) -> list[Metric]:
 
 # Absolute harness limits (tests/load/sse_load.py), the ceiling until ratchets/perf.json records a
 # measured baseline (then the baseline plus a 20% budget, never above these limits).
-LOAD_LIMITS = {"ttfe_p95_seconds": 1.5, "ttfd_p95_seconds": 2.0, "gap_p95_seconds": 0.5}
+LOAD_LIMITS = {"ttfe_p95_seconds": 1.5, "ttfd_p95_seconds": 2.5, "gap_p95_seconds": 0.5}
 
 
 def load_metrics(report: dict[str, Any] | None) -> list[Metric]:

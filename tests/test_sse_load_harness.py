@@ -192,7 +192,7 @@ def test_success_and_rss_duration_boundary():
 
 @pytest.mark.parametrize(
     "measurement",
-    [completed(ttfe=1.5), completed(ttfd=2.0), completed(gaps=[0.5])],
+    [completed(ttfe=1.5), completed(ttfd=2.5), completed(gaps=[0.5])],
 )
 def test_latency_limits_are_strict(measurement):
     assert not build_report([measurement], [], 10, 4)["passed"]
@@ -251,5 +251,20 @@ def test_real_subprocess_smoke(tmp_path: Path):
     assert report["rss"]["first_kib"] > 0
     assert report["checks"]["rss_growth"] is None
     assert report["thresholds"]["ttfe_p95_seconds_lt"] == 1.5
-    assert report["thresholds"]["ttfd_p95_seconds_lt"] == 2.0
+    assert report["thresholds"]["ttfd_p95_seconds_lt"] == 2.5
     assert isinstance(report["passed"], bool)
+
+
+def test_a_completed_run_without_visible_text_fails_the_ttfd_coverage_check():
+    report = build_report([completed(), completed(ttfd=None)], [], 10, 4)
+    assert report["checks"]["ttfd_coverage"] is False and not report["passed"]
+
+
+def test_visible_text_matches_the_live_lane_rule():
+    from tests.load.sse_load import visible_text
+
+    assert visible_text({"type": "message.delta", "text": "Hola"})
+    assert not visible_text({"type": "message.delta", "text": "  "})
+    assert visible_text({"type": "message.completed", "message": {"content": "Hola"}})
+    assert not visible_text({"type": "message.completed", "message": {"content": ""}})
+    assert not visible_text({"type": "run.started"})
