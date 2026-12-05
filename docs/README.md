@@ -10,6 +10,8 @@ A short index of the repository documentation, organized with Diátaxis.
 
 - [Knowledge operations](how-to/knowledge-operations.md) — Public GraphRAG and private-state operator jobs.
 - [Dependency updates](how-to/dependency-updates.md) — Dependency updates.
+- [Roll back a change](how-to/rollback.md) — Revert a merge on `develop` and re-apply it (rehearsed).
+- [Day-one runbook](how-to/day-one-runbook.md) — Release-candidate, secrets and Coolify handoff pieces.
 
 ## Reference
 
@@ -17,6 +19,7 @@ A short index of the repository documentation, organized with Diátaxis.
 - [Catalog](reference/catalog.md) — Catalog: source, updates and freshness.
 - [Deployment contract](reference/deployment-contract.md) — Deployment contract handoff to vps-ops / Coolify.
 - [Product analytics](reference/product-analytics.md) — Product analytics opt-in channel.
+- [Secrets inventory](reference/secrets-inventory.md) — Secret and configuration names (no values).
 - [CI profile](reference/ci.md) — CI profile.
 - [Evaluation](reference/evaluation.md) — Evaluation.
 - [Agent skills](reference/agent-skills.md) — Agent skills.
