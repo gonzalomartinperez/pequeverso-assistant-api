@@ -18,5 +18,12 @@
     "¿Qué enseña la Guía de Alimentación para Bebés?",
     "¿Qué diferencias hay entre Grafismo Fonético y Guía de Alimentación para Bebés?"
   ],
-  "contract_revision": "1.6"
+  "capabilities": {
+    "blocks": true,
+    "progress": false,
+    "memory": false,
+    "feedback": false,
+    "web": false
+  },
+  "contract_revision": "1.7"
 }

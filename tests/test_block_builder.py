@@ -201,7 +201,13 @@ def test_every_card_price_is_from_the_active_snapshot(ids, status, cents) -> Non
         product = active.catalog.product(sku)
         assert product is not None
         price = product.price
-        if price is None or status is PriceStatus.UNVERIFIED:
+        original = CATALOG.product(sku)
+        assert original is not None
+        moved = (
+            original.price is not None and original.price.amount != price.amount if price else False
+        )
+        # A price that moved after finalization is withheld, never shown against the legacy entry.
+        if price is None or status is PriceStatus.UNVERIFIED or moved:
             assert card["price"] is None
         else:
             assert card["price"] == {
@@ -210,7 +216,7 @@ def test_every_card_price_is_from_the_active_snapshot(ids, status, cents) -> Non
                 "display": price.display,
                 "note": price.note,
                 "tax_note": price.tax_note,
-                "verified_at": active.verified_at.isoformat(),
+                "verified_at": active.verified_at.isoformat().replace("+00:00", "Z"),
             }
 
 

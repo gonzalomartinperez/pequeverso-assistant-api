@@ -12,6 +12,7 @@ import hmac
 import ipaddress
 import re
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Annotated, Literal, NotRequired, TypedDict
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Request, Response
@@ -19,6 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.application.blocks import message_blocks
 from app.application.starters import starters
 from app.domain.conversation import Session
 from app.domain.errors import FailureCode, RejectedError
@@ -26,6 +28,7 @@ from app.domain.language import Language
 from app.presentation.middleware import RETRY_AFTER, STATUS, error_payload, request_id_of
 from app.presentation.schemas import (
     AvailabilityOut,
+    CapabilitiesOut,
     ErrorOut,
     LimitsOut,
     MessageIn,
@@ -45,6 +48,7 @@ if TYPE_CHECKING:
 
     from app.application.catalog import CatalogService
     from app.application.chat import ChatService
+    from app.application.flags import Flags
     from app.application.ports import Clock
     from app.application.sessions import SessionService
 
@@ -79,6 +83,7 @@ class HttpSettings:
     # Deploy contract (ecosystem 8.5, ADR-0019): build revision and the schema level it ships.
     version: str = "unknown"
     schema_version: str = "unknown"
+    official_help: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +92,7 @@ class Services:
 
     sessions: SessionService
     chat: ChatService
+    flags: Flags
     catalog: CatalogService
     clock: Clock
     settings: HttpSettings
@@ -159,6 +165,21 @@ async def _availability(chat: ChatService) -> AvailabilityOut:
     return AvailabilityOut(status="unavailable", reason=reason)
 
 
+async def _capabilities(s: Services) -> CapabilitiesOut:
+    flags = await s.flags.current()
+    return CapabilitiesOut(
+        blocks=flags.blocks_v2,
+        progress=False,  # until the run.progress slice ships; never advertise a missing feature
+        memory=False,
+        feedback=False,
+        web=s.settings.official_help,
+    )
+
+
+def _opted_in(value: str | None) -> bool:
+    return value == "1"
+
+
 ERRORS: dict[int | str, dict[str, object]] = {
     status: {"model": ErrorOut} for status in (401, 403, 409, 422, 429, 503)
 }
@@ -205,6 +226,7 @@ async def open_session(
             messages_per_day=s.settings.messages_per_day,
         ),
         starters=list(starters(active.catalog, locale)) if active else [],
+        capabilities=await _capabilities(s),
     )
 
 
@@ -256,6 +278,13 @@ async def post_message(
     session: SessionDep,
     s: ServicesDep,
     idempotency_key: Annotated[str, Header()],
+    x_assistant_blocks: Annotated[
+        str | None,
+        Header(
+            description="Send `1` to receive typed `blocks` on `message.completed` (since 1.7). "
+            "Ignored unless `capabilities.blocks` is true."
+        ),
+    ] = None,
 ) -> ClosingStreamingResponse:
     """Accept a question with an idempotency key and stream the answer as SSE."""
     _require_json(request)
@@ -282,8 +311,11 @@ async def post_message(
         except BaseException:
             await asyncio.shield(run.aclose())
             raise
+    blocks = None
+    if _opted_in(x_assistant_blocks) and (await s.flags.current()).blocks_v2:
+        blocks = partial(message_blocks, s.catalog, s.clock)
     response = ClosingStreamingResponse(
-        sse_body(run, s.clock, s.settings.heartbeat_seconds),
+        sse_body(run, s.clock, s.settings.heartbeat_seconds, blocks=blocks),
         on_close=run.aclose,
         cleanups=s.cleanups,
         media_type="text/event-stream",

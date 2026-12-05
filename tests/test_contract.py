@@ -46,7 +46,7 @@ def test_example_streams_follow_the_event_grammar() -> None:
 
 
 def test_examples_never_carry_unsafe_payloads() -> None:
-    for path in (ROOT / "examples").iterdir():
+    for path in (p for p in (ROOT / "examples").rglob("*") if p.is_file()):
         text = path.read_text()
         if path.name.startswith("ops."):
             # Private operations data: token counts and the effort setting, never reasoning content.

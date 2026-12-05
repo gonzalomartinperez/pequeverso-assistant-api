@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
 
-from app.application.answers import MAX_LINKS, product_ref, resource_ref
+from app.application.answers import MAX_LINKS, FinalizedAnswer, product_ref, resource_ref
 from app.domain.catalog import PriceStatus
 from app.domain.conversation import Notice
 from app.domain.web_evidence import SOURCES
 
 if TYPE_CHECKING:
-    from app.application.answers import FinalizedAnswer
+    from app.application.ports import CatalogView, Clock
     from app.domain.catalog import ActiveCatalog
-    from app.domain.conversation import AnswerDetails, ImageRef, ProductRef, SourceRef
+    from app.domain.conversation import AnswerDetails, ImageRef, Message, ProductRef, SourceRef
 
 type Block = dict[str, object]
 
@@ -23,6 +23,7 @@ _QUOTE_CHARS = 200
 _MARKUP_START = re.compile(r"<(?=[A-Za-z/!?])")
 # A lookalike, not an entity: the text block is plain text and a renderer uses textContent.
 _LOOKALIKE_LT = "\u2039"
+_PRICE_MENTION = re.compile(r"us\$|\$|\busd\b|d[oó]lar", re.IGNORECASE)
 _HTTPS = re.compile(r"https://[^\s<>]+")
 
 
@@ -64,7 +65,8 @@ def _product_card(ref: ProductRef) -> Block | None:
     fields = asdict(ref)
     fields["product_id"] = fields.pop("id")
     if price is not None:
-        fields["price"]["verified_at"] = price.verified_at.isoformat()
+        # Same spelling as the legacy `products[].price` (pydantic writes UTC as "Z").
+        fields["price"]["verified_at"] = price.verified_at.isoformat().replace("+00:00", "Z")
     return {"type": "product_card", **fields}
 
 
@@ -81,7 +83,8 @@ def _citation(source: SourceRef, active: ActiveCatalog) -> Block | None:
             "origin": "first_party",
         }
         quote = document.text[:_QUOTE_CHARS].rstrip()
-        if quote and _plain(quote):
+        # An excerpt is never a second route for a price the answer itself withheld.
+        if quote and _plain(quote) and not _PRICE_MENTION.search(quote):
             citation["quote"] = quote
         return citation
     for help_source in SOURCES:
@@ -183,7 +186,12 @@ def build_blocks(
         product = active.catalog.product(ref.id)
         # A price appears only when both the finalized answer and this build allow it.
         status = price_status if ref.price is not None else PriceStatus.UNVERIFIED
-        card = _product_card(product_ref(active, product, status)) if product else None
+        fresh = product_ref(active, product, status) if product else None
+        if fresh is not None and ref.price is not None and fresh.price != ref.price:
+            # The catalog moved since the answer was finalized: show no price rather than one the
+            # legacy `products[]` entry of this same message does not carry.
+            fresh = replace(fresh, price=None)
+        card = _product_card(fresh) if fresh is not None else None
         if card is not None and all(c["product_id"] != card["product_id"] for c in cards):
             cards.append(card)
     resources = [card for ref in details.resources if (card := _resource_card(ref.id, active))]
@@ -197,3 +205,18 @@ def build_blocks(
     # claim (section 3.4), which PVA-M5-X supplies; an asserted constant would be an invented claim.
     card_limit = max(0, _MAX_BLOCKS - 1 - len(resources) - len(citations) - len(trailing))
     return _numbered([text, *cards[:card_limit], *resources, *citations, *trailing])
+
+
+def message_blocks(
+    catalog: CatalogView, clock: Clock, message: Message
+) -> tuple[Block, ...] | None:
+    """Build the blocks of a just-finalized assistant message, or None without an active catalog.
+
+    Called when a run completes, so cards and prices come from the catalog in force now, exactly
+    like the legacy fields the same message carries. Stored history is not rebuilt.
+    """
+    active = catalog.active
+    if active is None:
+        return None
+    answer = FinalizedAnswer(message.content, message.details, (), 0)
+    return build_blocks(answer, active, active.price_status(clock.now()), blocks_v2=True)

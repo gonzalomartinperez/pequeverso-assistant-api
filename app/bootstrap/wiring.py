@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from app.ai.provider import ModelProvider
     from app.application.catalog import CatalogService
     from app.application.chat import ChatService
+    from app.application.flags import Flags
     from app.application.knowledge import HybridKnowledgeRetrieval
     from app.application.knowledge_ports import Embeddings
     from app.application.operations import OperationsService
@@ -44,6 +45,7 @@ class Wiring:
     catalog: CatalogService
     sessions: SessionService
     chat: ChatService
+    flags: Flags
     operations: OperationsService
     knowledge: HybridKnowledgeRetrieval | None
     provider: ProviderResource

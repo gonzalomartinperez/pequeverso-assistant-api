@@ -27,10 +27,12 @@ from app.adapters.catalog_schema import CatalogParser
 from app.application.answers import (
     PAYMENT_REFUSAL_ANSWER,
     UNSUPPORTED_LANGUAGE_ANSWER,
+    FinalizedAnswer,
     answer_rules,
     finalize,
     replacement,
 )
+from app.application.blocks import build_blocks
 from app.application.operations import RecentRun, ServiceInfo, Summary
 from app.application.ports import Draft, DraftReference
 from app.application.starters import starters
@@ -56,6 +58,7 @@ from app.presentation.product_analytics import EventIn
 from app.presentation.schemas import (
     CONTRACT_REVISION,
     AvailabilityOut,
+    CapabilitiesOut,
     LimitsOut,
     MessageOut,
     SessionOut,
@@ -67,6 +70,8 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 ROOT = Path(__file__).resolve().parent
+# Hand-written artifacts are read from the repository even when a test redirects ROOT.
+SOURCES = Path(__file__).resolve().parent
 CONTRACT_VERSION = "1"
 NOW = datetime(2026, 9, 28, 15, 0, tzinfo=UTC)
 RUN = "run_EXAMPLE0000001"
@@ -104,7 +109,12 @@ def _sse(events: list[Any]) -> bytes:
     ).encode()
 
 
-def _transcript(user: Message | None, answer: Message, chunks: int = 3) -> list[Any]:
+def _transcript(
+    user: Message | None,
+    answer: Message,
+    chunks: int = 3,
+    blocks: list[dict[str, Any]] | None = None,
+) -> list[Any]:
     base = {"run_id": RUN, "timestamp": NOW}
     events: list[Any] = [
         RunStartedEvent(**base, sequence=0, user_message=MessageOut.of(user) if user else None)
@@ -117,7 +127,7 @@ def _transcript(user: Message | None, answer: Message, chunks: int = 3) -> list[
             )
         )
     events.append(
-        MessageCompletedEvent(**base, sequence=len(events), message=MessageOut.of(answer))
+        MessageCompletedEvent(**base, sequence=len(events), message=MessageOut.of(answer, blocks))
     )
     events.append(RunCompletedEvent(**base, sequence=len(events)))
     return events
@@ -274,6 +284,9 @@ def build() -> dict[str, bytes]:
         availability=AvailabilityOut(status="available"),
         limits=LimitsOut(max_message_chars=600, messages_per_day=30),
         starters=list(starters(active.catalog, Language.ES)),
+        capabilities=CapabilitiesOut(
+            blocks=True, progress=False, memory=False, feedback=False, web=False
+        ),
     )
 
     app = create_app(
@@ -293,6 +306,20 @@ def build() -> dict[str, bytes]:
             _transcript(
                 _user("Mi hija tiene 4 años y recién empieza con las letras, ¿qué me recomiendas?"),
                 recommendation,
+            )
+        ),
+        "examples/stream.blocks.sse": _sse(
+            _transcript(
+                _user("Mi hija tiene 4 años y recién empieza con las letras, ¿qué me recomiendas?"),
+                recommendation,
+                blocks=list(
+                    build_blocks(
+                        FinalizedAnswer(recommendation.content, recommendation.details, (), 0),
+                        active,
+                        PriceStatus.VERIFIED,
+                        blocks_v2=True,
+                    )
+                ),
             )
         ),
         "examples/stream.affiliate.sse": _sse(
@@ -354,6 +381,7 @@ def build() -> dict[str, bytes]:
         ),
     }
     artifacts.update(product_analytics_artifacts())
+    artifacts.update(_hand_maintained())
     # Ingest request example (PVA-M3.1). Kept apart from the pinned product-analytics source set.
     artifacts["examples/product-analytics.event.json"] = _dump(
         EventIn(
@@ -381,6 +409,16 @@ def build() -> dict[str, bytes]:
     }
     artifacts["manifest.json"] = _dump(manifest)
     return artifacts
+
+
+def _hand_maintained() -> dict[str, bytes]:
+    """Publish the hand-written blocks schema and examples; tests validate them against the code."""
+    names = ["blocks.schema.json"]
+    names += [
+        f"examples/blocks/{p.name}"
+        for p in sorted((SOURCES / "examples" / "blocks").glob("*.json"))
+    ]
+    return {name: (SOURCES / name).read_bytes() for name in names}
 
 
 def _ops_example() -> OpsSummaryOut:
