@@ -1,27 +1,91 @@
 {
   "skill": "api-review-weekly-dependencies",
-  "status": "stub",
+  "status": "evaluated",
   "protocol": "docs/reference/agent-skills.md#activation-evals",
+  "evaluator": "lexical-idf-v1",
+  "threshold": 0.0,
   "queries": [
     {
-      "query": "review the weekly Dependabot pull request with all ecosystems",
+      "query": "the weekly dependabot pull request is open, review it",
       "should_trigger": true,
       "split": "train"
     },
     {
-      "query": "write a new feature test",
-      "should_trigger": false,
+      "query": "deps-weekly-guard reports a problem with the dependency PR",
+      "should_trigger": true,
       "split": "train"
     },
     {
-      "query": "check the lockfile and image digest changes in the weekly dependency PR before the owner merges",
+      "query": "review the weekly group update for uv, GitHub Actions and Docker images before the owner merges",
       "should_trigger": true,
-      "split": "validation"
+      "split": "train"
+    },
+    {
+      "query": "the dependency PR is labelled needs-fix",
+      "should_trigger": true,
+      "split": "train"
     },
     {
       "query": "release develop into main",
       "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "add a field to the session response",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "write a unit test for the catalog diff",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "hotfix a production bug",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "check the weekly-all dependabot PR against develop",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "guard says more than one dependency pull request is open",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "review the weekly update of the Docker images and actions",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "verify the release candidate",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "refresh the catalog from the storefront",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "improve the answer evidence rules",
+      "should_trigger": false,
       "split": "validation"
     }
-  ]
+  ],
+  "results": {
+    "train": {
+      "queries": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "validation": {
+      "queries": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
 }

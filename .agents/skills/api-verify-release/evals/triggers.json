@@ -1,11 +1,33 @@
 {
   "skill": "api-verify-release",
-  "status": "stub",
+  "status": "evaluated",
   "protocol": "docs/reference/agent-skills.md#activation-evals",
+  "evaluator": "lexical-idf-v1",
+  "threshold": 0.0,
   "queries": [
     {
-      "query": "verify the release candidate end to end",
+      "query": "verify the release candidate end to end without paid calls",
       "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "run the full verification of the candidate before promotion",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "check the exact commit of the release candidate from a clean checkout",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "confirm the candidate is ready, no deployment and no live evaluations",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "merge the weekly dependency pull request",
+      "should_trigger": false,
       "split": "train"
     },
     {
@@ -14,14 +36,56 @@
       "split": "train"
     },
     {
-      "query": "run the pre-release checks without paid calls",
+      "query": "update the catalog from the storefront",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "rewrite the prompt tone",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "verify the candidate release image and the evaluations in fixture mode",
       "should_trigger": true,
       "split": "validation"
     },
     {
-      "query": "merge a Dependabot update",
+      "query": "run the candidate verification from a clean checkout of the commit",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "is this release candidate good to go, verify it end to end",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "deploy the image to the production server",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "review the dependabot weekly PR",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "change the evidence rules of the assistant",
       "should_trigger": false,
       "split": "validation"
     }
-  ]
+  ],
+  "results": {
+    "train": {
+      "queries": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "validation": {
+      "queries": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
 }

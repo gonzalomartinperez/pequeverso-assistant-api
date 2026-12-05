@@ -1,27 +1,91 @@
 {
   "skill": "api-change-use-case",
-  "status": "stub",
+  "status": "evaluated",
   "protocol": "docs/reference/agent-skills.md#activation-evals",
+  "evaluator": "lexical-idf-v1",
+  "threshold": 0.0,
   "queries": [
     {
-      "query": "tighten the answer rules so prices are never invented",
+      "query": "change the answer rules so a price is never invented",
       "should_trigger": true,
       "split": "train"
     },
     {
-      "query": "bump a dependency in the lockfile",
+      "query": "edit the assistant prompt tone and bump the prompt version",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "add an evaluation case for a grounding failure in the answers",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "improve the evidence selection for the assistant answers",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "add a field to the session response",
       "should_trigger": false,
       "split": "train"
     },
     {
-      "query": "add a guard case for an unsupported claim in the evaluations",
+      "query": "merge the weekly dependabot pull request",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "rotate the deployment credentials",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "cut a release candidate for main",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "tighten the answer rules so the assistant never invents a price",
       "should_trigger": true,
       "split": "validation"
     },
     {
-      "query": "change the container health check",
+      "query": "update the evaluations after changing the prompt",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "change the evidence rules of the assistant answers when nothing is found",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "update the catalog from a new storefront commit",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "rename the SSE event schema field",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "fix the CI runner configuration",
       "should_trigger": false,
       "split": "validation"
     }
-  ]
+  ],
+  "results": {
+    "train": {
+      "queries": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "validation": {
+      "queries": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
 }

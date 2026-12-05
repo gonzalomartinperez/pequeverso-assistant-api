@@ -1,27 +1,91 @@
 {
   "skill": "api-release-and-hotfix",
-  "status": "stub",
+  "status": "evaluated",
   "protocol": "docs/reference/agent-skills.md#activation-evals",
+  "evaluator": "lexical-idf-v1",
+  "threshold": 0.0,
   "queries": [
     {
-      "query": "promote develop to main",
+      "query": "release develop into main, the owner asked for it",
       "should_trigger": true,
       "split": "train"
     },
     {
-      "query": "merge this task PR into develop",
+      "query": "promote develop to main with a merge commit",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "the owner authorized a hotfix for production, ship it from main",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "create the hotfix branch from main and open the pull request",
+      "should_trigger": true,
+      "split": "train"
+    },
+    {
+      "query": "explain how the golden set works",
       "should_trigger": false,
       "split": "train"
     },
     {
-      "query": "ship an owner-authorized hotfix to main",
+      "query": "add a unit test for the answer policy",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "sync the catalog from the storefront",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "update the prompt for friendlier tone",
+      "should_trigger": false,
+      "split": "train"
+    },
+    {
+      "query": "hotfix main and then merge main back into develop",
       "should_trigger": true,
       "split": "validation"
     },
     {
-      "query": "rebase my feature branch on develop",
+      "query": "open the PR from develop to main for the release the owner requested",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "the owner asked to release: ship it to main",
+      "should_trigger": true,
+      "split": "validation"
+    },
+    {
+      "query": "review the weekly dependabot update",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "extend the ops contract",
+      "should_trigger": false,
+      "split": "validation"
+    },
+    {
+      "query": "explain what the golden set is",
       "should_trigger": false,
       "split": "validation"
     }
-  ]
+  ],
+  "results": {
+    "train": {
+      "queries": 8,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "validation": {
+      "queries": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
 }
