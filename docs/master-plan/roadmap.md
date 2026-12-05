@@ -104,10 +104,10 @@ The API has no visual layer; rubric lens 2 maps to error clarity, streaming UX, 
 
 | ID | Item and acceptance | Effort | Status |
 |---|---|---|---|
-| PVA-M5.1 | Streaming UX check: time-to-first-delta and inter-event gaps asserted in the live lane and in the load nightly | S 3 | todo |
-| PVA-M5.2 | Conversational polish driven by the judge criteria (needless clarification, generic support guidance, repetitive cards) through the prompt gate; needs live runs, spend-gated | M 8 | todo |
-| PVA-M5.3 | Contract documentation completeness: every event and error with an example | S 4 | todo |
-| PVA-M5.4 | Consumer parity: storefront and backoffice contract tests pass against API 1.7 (blocks revision, PVA-M5-X) | S 3 | todo |
+| PVA-M5.1 | Streaming UX check: time-to-first-delta and inter-event gaps asserted in the live lane and in the load nightly | S 3 | done (#194; the live-lane verdict is recorded, no live run) |
+| PVA-M5.2 | Conversational polish driven by the judge criteria (needless clarification, generic support guidance, repetitive cards) through the prompt gate; needs live runs, spend-gated | M 8 | parked (live runs and spend) |
+| PVA-M5.3 | Contract documentation completeness: every event and error with an example | S 4 | done (#196) |
+| PVA-M5.4 | Consumer parity: storefront and backoffice contract tests pass against API 1.7 (blocks revision, PVA-M5-X) | S 3 | done (#197; the consumer repositories refresh through their own leads) |
 
 Exit: P1, P2, P4, P5 and P6 at or above 95 on an independent score; P3 at 90 or above.
 
@@ -174,7 +174,7 @@ These rows are included in the totals of the milestone named in the Milestone co
 |---|---|---|---|---|---|
 | PVA-M2-X | M2 | Test scaffolding: block and event JSON Schemas with examples, `guarantee.days` and block-price graders, item-schema extensions, memory isolation tests on a spy port, overhead harness, injection fixtures | at least 2 schemas with 6 examples each validate; new graders unit-tested at 100% of branches; memory isolation tests fail (red) against a stub for the right reason; overhead harness reports p50 and p95 per stage | M 8 | done (#145) |
 | PVA-M4-X | M4 | Ports and graph nodes (one structured call kept), validators in `validate_final`, block builder from the catalog snapshot, prompt prefix byte-stability test, flags default off | golden replay 100% on cassettes; every PVA-M2-X test green; all flags default off; ADR-0003 and ADR-0008 unchanged | M 8 | partly done (#174, #180, #181); guarantee-window validator and the section 7.1 graph nodes parked to PVA-M5-X (progress.md M4) |
-| PVA-M5-X | M5 | Contract revision 1.7: `blocks`, `run.progress`, `capabilities`, feedback endpoint, memory endpoints (flag off) | `contracts.export --check` green; `oasdiff` additive-only against 1.6; widget hides thumbs only when `capabilities.feedback` is false; consumer contract tests green | M 8 | todo |
+| PVA-M5-X | M5 | Contract revision 1.7: `blocks`, `run.progress`, `capabilities`, feedback endpoint, memory endpoints (flag off) | `contracts.export --check` green; `oasdiff` additive-only against 1.6; widget hides thumbs only when `capabilities.feedback` is false; consumer contract tests green | M 8 | partly done (#192, #195: blocks, capabilities, progress; feedback, memory endpoints and graph nodes parked, progress.md M5) |
 | PVA-MV-X | MV | Live lane with latency; enable `progress_events`, `blocks_v2`; memory only after legal review (DR-07); `web_official_help` last, after ADR-0008 gates | live golden pass^3 = 100% with p95 latency recorded; each flag enabled alone with 7-day observation; rollback by flag tested; owner authorization for the run | S 3 | todo |
 
 ## Task status, critical path and RESUME
