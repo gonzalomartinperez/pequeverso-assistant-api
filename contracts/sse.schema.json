@@ -231,6 +231,23 @@
           ],
           "title": "Language",
           "type": "string"
+        },
+        "blocks": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Ordered typed blocks (since 1.7); present only on `message.completed` when the request sent `X-Assistant-Blocks: 1` and the server enabled them. Each item follows `contracts/blocks.schema.json`; the legacy fields above stay populated (dual write). Render an unknown `type` as nothing.",
+          "title": "Blocks"
         }
       },
       "required": [

@@ -49,6 +49,7 @@ def _http_settings(settings: Settings, schema_version: str) -> HttpSettings:
         trusted_proxies=tuple(ipaddress.ip_network(c) for c in settings.trusted_proxy_cidrs),
         client_hash_key=settings.client_hash_key.get_secret_value().encode(),
         heartbeat_seconds=settings.heartbeat_seconds,
+        official_help=settings.official_help_enabled,
         max_message_chars=settings.max_message_chars,
         messages_per_day=settings.messages_per_session_per_day,
         version=settings.service_revision or "unknown",
@@ -87,7 +88,14 @@ def _install_middleware(app: FastAPI, wiring: Wiring) -> None:
         allow_origins=settings.allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type", "X-CSRF-Token", "Idempotency-Key", "X-Request-ID"],
+        allow_headers=[
+            "Content-Type",
+            "X-CSRF-Token",
+            "Idempotency-Key",
+            "X-Request-ID",
+            "X-Assistant-Blocks",
+            "X-Assistant-Progress",
+        ],
         expose_headers=["X-Request-ID", "X-Run-ID", "Retry-After"],
         max_age=600,
     )
@@ -136,6 +144,7 @@ def build_http_app(
     app.state.services = Services(
         sessions=wiring.sessions,
         chat=wiring.chat,
+        flags=wiring.flags,
         catalog=wiring.catalog,
         clock=wiring.clock,
         ready=wiring.ready,

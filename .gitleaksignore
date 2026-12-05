@@ -2,3 +2,4 @@
 # are sha256 digests of generated contract artifacts; .github/gitleaks.toml allowlists them in CI.
 contracts/manifest.json:generic-api-key:24
 contracts/manifest.json:generic-api-key:25
+contracts/manifest.json:generic-api-key:33

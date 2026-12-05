@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     # Optional server-owned official public help retrieval; fixture mode never uses the network.
     official_help_enabled: bool = False
 
+    # Assistant v2 runtime flags (ADR-0021, ADR-0022). Every flag is off until its gate passes.
+    flag_blocks_v2: bool = False
+    flag_progress_events: bool = False
+    flag_memory: bool = False
+
     # Catalog.
     catalog_url: str | None = None
     catalog_file: Path = DEFAULT_CATALOG

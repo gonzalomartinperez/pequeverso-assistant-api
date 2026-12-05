@@ -2,7 +2,7 @@
 
 Audience: the **native assistant of the storefront** `pequeverso` (the only public conversation
 UI). The former `pequeverso-assistant-web` chat shells were removed; that repository is now the
-private backoffice `pequeverso-backoffice` (previously `pequeverso-assistant-backoffice`). Current revision: **1.6**, additive within v1
+private backoffice `pequeverso-backoffice` (previously `pequeverso-assistant-backoffice`). Current revision: **1.7**, additive within v1
 (`contract_revision` in `SessionOut` and `contracts/manifest.json`). Revision **1.1** added: `starters`, `locale`, `language`, notice `language_unsupported`,
 and the private operations API. Revision **1.2** adds `pricing` (the rate source used for
 estimates) and `recent` (up to 50 latest runs with opaque ids) to the private ops summary only;
@@ -23,7 +23,19 @@ exports health and private operations in `contracts/openapi.internal.json`. The 
 request example is `contracts/examples/product-analytics.event.json`. Existing wire
 behavior stays the same apart from the advertised revision.
 
-Pinned artifacts: `contracts/openapi.json`, `contracts/openapi.internal.json`,
+Revision **1.7** (assistant v2, additive; every feature is off until its server flag is on, and
+`SessionOut.capabilities` says which ones are):
+
+- `capabilities` on the session response: `{blocks, progress, memory, feedback, web}`, all booleans.
+  Render only what exists; hide a control whose capability is false and never fake one.
+- `blocks` on `message.completed` (not on stored history, which keeps the legacy fields): an
+  ordered array that follows `contracts/blocks.schema.json`, returned only when the request
+  sends `X-Assistant-Blocks: 1` and `capabilities.blocks` is true. The legacy fields stay populated
+  (dual write). Cards come from the catalog by id, never from model text, and prices appear only
+  when verified. An unknown block `type` renders nothing. Example:
+  `contracts/examples/stream.blocks.sse`; per-block examples in `contracts/examples/blocks/`.
+
+Pinned artifacts: `contracts/openapi.json`, `contracts/blocks.schema.json`, `contracts/openapi.internal.json`,
 `contracts/sse.schema.json`, `contracts/examples/*`,
 hashed in `contracts/manifest.json` (`contract_version: "1"`). They are generated from the code
 (`uv run python -m contracts.export`) and CI fails if they drift. Consume them from an exact
@@ -351,6 +363,7 @@ Markdown links either. The text is useful on its own; every other field is optio
 | `follow_ups[]` | Up to 3 short suggested questions | Plain text, validated by the same answer rules |
 | `notices[]` | `answer_replaced`, `payment_data_refused`, `contact_data_redacted`, `language_unsupported` (1.1) | Explain server interventions |
 | `language` | `es` \| `en` (1.1; absent in 1.0 means `es`) | Language of `content` |
+| `blocks[]` | Typed blocks (1.7), opt-in with `X-Assistant-Blocks: 1`; see Revision 1.7 | Fixed order: text, cards, resources, citations, follow-ups, chips, notices |
 
 **Actions are constrained to two kinds.** An *ask* action sends a `follow_ups` string as a new
 question. An *open* action is a plain link to a validated `url` (`purchase_url`, product `url`,

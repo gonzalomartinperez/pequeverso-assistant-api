@@ -8,13 +8,18 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import datetime
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from app.domain.visitor_context import Presentation, PublicPath, VisitorContext
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from pydantic import GetJsonSchemaHandler
+    from pydantic.json_schema import JsonSchemaValue
+
     from app.domain.conversation import AnswerDetails, Message
 
 SCHEMA_VERSION: Literal["1"] = "1"
@@ -99,7 +104,7 @@ Notice = Literal[
     "answer_replaced", "payment_data_refused", "contact_data_redacted", "language_unsupported"
 ]
 Locale = Literal["es", "en"]
-CONTRACT_REVISION = "1.6"
+CONTRACT_REVISION = "1.7"
 
 
 class MessageOut(_Out):
@@ -124,8 +129,31 @@ class MessageOut(_Out):
         default="es", description="Language of `content` (since 1.1). Use it as the lang attribute."
     )
 
+    blocks: list[dict[str, Any]] | None = Field(
+        default=None,
+        description="Ordered typed blocks (since 1.7); present only on `message.completed` when the "
+        "request sent `X-Assistant-Blocks: 1` and the server enabled them. Each item follows "
+        "`contracts/blocks.schema.json`; the legacy fields above stay populated (dual write). Render "
+        "an unknown `type` as nothing.",
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_blocks(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if data.get("blocks") is None:
+            data.pop("blocks", None)
+        return data
+
     @classmethod
-    def of(cls, message: Message) -> MessageOut:
+    def __get_pydantic_json_schema__(  # type: ignore[override]
+        cls, core_schema: dict[str, Any], handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        """Describe the model itself, not the serializer's bare dict."""
+        # The serializer above only drops an absent `blocks`; describe the model, not a bare dict.
+        return handler({k: v for k, v in core_schema.items() if k != "serialization"})
+
+    @classmethod
+    def of(cls, message: Message, blocks: Sequence[dict[str, Any]] | None = None) -> MessageOut:
         """Convert a domain message and its answer details to the public wire format."""
         d: AnswerDetails = message.details
         return cls(
@@ -174,6 +202,7 @@ class MessageOut(_Out):
             follow_ups=list(d.follow_ups),
             notices=[n.value for n in d.notices],
             language="en" if d.language == "en" else "es",
+            blocks=list(blocks) if blocks is not None else None,
         )
 
 
@@ -195,6 +224,22 @@ class LimitsOut(_Out):
     messages_per_day: int
 
 
+class CapabilitiesOut(_Out):
+    """Say which optional features this server has switched on (since 1.7).
+
+    A client renders only what exists: it hides a control whose capability is false and never
+    fakes one. Every member is false until its feature ships and its flag is on.
+    """
+
+    blocks: bool = Field(description="`blocks` are returned when `X-Assistant-Blocks: 1` is sent.")
+    progress: bool = Field(
+        description="`run.progress` events are streamed when `X-Assistant-Progress: 1` is sent."
+    )
+    memory: bool = Field(description="The visitor-memory endpoints exist (opt-in; off by default).")
+    feedback: bool = Field(description="The feedback endpoint exists; hide thumbs when false.")
+    web: bool = Field(description="Live web evidence beyond the catalog is available.")
+
+
 class SessionOut(_Out):
     """Return session state with conversation history, availability, limits, and starters."""
 
@@ -212,6 +257,12 @@ class SessionOut(_Out):
     starters: list[str] = Field(
         default_factory=list,
         description="Up to 4 opening questions from approved catalog topics, in the requested locale (since 1.1).",
+    )
+    capabilities: CapabilitiesOut = Field(
+        default_factory=lambda: CapabilitiesOut(
+            blocks=False, progress=False, memory=False, feedback=False, web=False
+        ),
+        description="Optional features switched on for this server (since 1.7).",
     )
     contract_revision: str = Field(
         default=CONTRACT_REVISION, description="Additive revision within v1."

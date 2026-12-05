@@ -29,6 +29,7 @@ from app.ai.prompt import PROMPT_VERSION
 from app.application.catalog import CatalogService
 from app.application.chat import ChatLimits, ChatService
 from app.application.embedding_budget import SharedEmbeddingAccounting
+from app.application.flags import FeatureFlags, StaticFlags
 from app.application.knowledge import HybridKnowledgeRetrieval
 from app.application.knowledge_ports import EmbeddingAccounting
 from app.application.operations import OperationsService, ServiceInfo
@@ -367,6 +368,13 @@ def create_app(
         catalog=catalog,
         sessions=sessions,
         chat=chat,
+        flags=StaticFlags(
+            FeatureFlags(
+                memory=settings.flag_memory,
+                blocks_v2=settings.flag_blocks_v2,
+                progress_events=settings.flag_progress_events,
+            )
+        ),
         operations=operations,
         knowledge=knowledge,
         provider=owned,
