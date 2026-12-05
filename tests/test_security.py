@@ -370,3 +370,17 @@ def test_set_cookie_rejects_values_outside_the_issued_alphabet(secret: str) -> N
     policy = CookiePolicy(name="sid", secure=False, samesite="lax", max_age_seconds=60)
     with pytest.raises(RejectedError):
         _set_cookie(Response(), policy, secret)
+
+
+def test_set_cookie_accepts_a_real_issued_secret() -> None:
+    import secrets
+
+    from fastapi import Response
+
+    from app.presentation.http import CookiePolicy, _set_cookie
+
+    policy = CookiePolicy(name="sid", secure=True, samesite="lax", max_age_seconds=60)
+    secret = secrets.token_urlsafe(48)
+    response = Response()
+    _set_cookie(response, policy, secret)
+    assert f"sid={secret}" in response.headers["set-cookie"]

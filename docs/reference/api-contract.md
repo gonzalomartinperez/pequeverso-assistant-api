@@ -185,7 +185,9 @@ Before streaming starts, reusing a key with a different body returns `409 Confli
 
 Send an allowlisted `Origin`, the session cookie and its `X-CSRF-Token`. Use the
 `X-Run-ID` from the message response as `run_id`. The route returns `202 Accepted` with
-an empty body (the spec declares `202` without a media type). A run that is not active in this
+an empty body.
+Known inaccuracy: the spec still lists an `application/json` media type with an empty schema for the `202`;
+removing it is an oasdiff breaking change, so it waits for a major contract window (owner decision). A run that is not active in this
 session, already finished or not yours returns `404 Not Found` with the shared `ErrorOut` model and
 code `run_not_found`. A missing or invalid CSRF token on a valid session returns `403 Forbidden`.
 

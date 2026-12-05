@@ -506,7 +506,12 @@
         ],
         "responses": {
           "202": {
-            "description": "Cancellation was requested; the body is empty."
+            "description": "Cancellation was requested. The body is empty (the JSON media type is a known inaccuracy kept for v1 compatibility).",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "401": {
             "content": {

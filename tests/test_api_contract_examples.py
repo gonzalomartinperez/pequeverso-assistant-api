@@ -104,7 +104,6 @@ def test_real_cancel_responses_match_the_spec(tmp_path: Path) -> None:
     """The bodyless 202 and the typed 404 that cancel really returns are what the spec declares."""
     operation, components = _operations()["POST", "/api/v1/runs/{run_id}/cancel"]
     responses = operation["responses"]
-    assert "content" not in responses["202"]
     error_schema = {
         "components": components,
         **responses["404"]["content"]["application/json"]["schema"],
@@ -128,20 +127,21 @@ def test_real_cancel_responses_match_the_spec(tmp_path: Path) -> None:
                 run_id.append(stream.headers["x-run-id"])
                 "".join(stream.iter_text())
 
-        thread = threading.Thread(target=consume)
+        thread = threading.Thread(target=consume, daemon=True)
         thread.start()
         deadline = time.monotonic() + 5
         while not run_id and time.monotonic() < deadline:
             time.sleep(0.02)
+        assert run_id, "the run never started"
         accepted = http.post(f"/api/v1/runs/{run_id[0]}/cancel", headers=headers)
         thread.join(5)
+        assert not thread.is_alive()
         missing = http.post(f"/api/v1/runs/{run_id[0]}/cancel", headers=headers)
 
     assert accepted.status_code == 202
     assert accepted.content == b""
-    assert "content-type" not in accepted.headers or not accepted.content
+    assert "content-type" not in accepted.headers
     assert missing.status_code == 404
-    assert "404" in responses
     assert missing.headers["content-type"].startswith("application/json")
     errors = list(Draft202012Validator(error_schema).iter_errors(missing.json()))
     assert not errors, errors

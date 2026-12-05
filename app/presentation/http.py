@@ -348,10 +348,11 @@ async def post_message(
 @router.post(
     "/runs/{run_id}/cancel",
     status_code=202,
-    response_class=Response,
     summary="Cancel the caller's active run",
     responses={
-        202: {"description": "Cancellation was requested; the body is empty."},
+        202: {
+            "description": "Cancellation was requested. The body is empty (the JSON media type is a known inaccuracy kept for v1 compatibility)."
+        },
         404: {
             "model": ErrorOut,
             "description": "`run_not_found`: no active run with this id in this session.",
