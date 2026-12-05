@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from app.ai.provider import ModelProvider
+    from app.domain.catalog import ActiveCatalog
 
 ORIGIN = "http://localhost:3000"
 HEADERS = {"Origin": ORIGIN, "Content-Type": "application/json"}
@@ -76,8 +77,10 @@ def active_price_status(app: FastAPI, clock: EvalClock) -> PriceStatus:
 
     Call inside the app lifespan (the active catalog loads at startup).
     """
-    active = app.state.services.catalog.active
-    return active.price_status(clock.now()) if active else PriceStatus.UNVERIFIED
+    active: ActiveCatalog | None = app.state.services.catalog.active
+    if active is None:
+        raise RuntimeError("evaluation app has no active catalog (call inside the app lifespan)")
+    return active.price_status(clock.now())
 
 
 class _ScriptedProvider:

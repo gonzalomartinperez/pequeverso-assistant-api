@@ -127,6 +127,8 @@ def _frozen_host(monkeypatch, year: int) -> None:
 def test_same_fresh_and_stale_pair_gives_identical_verdicts_under_two_host_dates(
     monkeypatch,
 ) -> None:
+    # Guards the evaluate_conversations clock only: the host date is frozen inside that module, so
+    # a host-time read there would change the verdicts. Other lanes share EvalClock.
     from fastapi.testclient import TestClient
 
     from app.bootstrap.container import create_app

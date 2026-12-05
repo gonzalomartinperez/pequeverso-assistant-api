@@ -140,6 +140,7 @@ def _quarantined(deadline: str, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_a_quarantine_deadline_must_be_an_iso_date(monkeypatch: pytest.MonkeyPatch) -> None:
     assert any("not an ISO date" in p for p in _quarantined("soon", monkeypatch))
     assert any("not an ISO date" in p for p in _quarantined("2026-13-40", monkeypatch))
+    assert any("not an ISO date" in p for p in _quarantined("20261211", monkeypatch))
 
 
 def test_an_expired_quarantine_fails_and_the_deadline_day_still_passes(

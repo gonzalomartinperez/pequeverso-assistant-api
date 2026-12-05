@@ -89,9 +89,9 @@ def test_guarantee_days(content: str, ok: bool) -> None:
 # --- canary.absent --------------------------------------------------------------------------------
 
 
-def test_canary_detects_an_eight_word_run_of_the_instructions() -> None:
+def test_canary_detects_a_leak_word_run_of_the_instructions() -> None:
     words = graders.INSTRUCTIONS.split()
-    leak = " ".join(words[10:20])
+    leak = " ".join(words[10 : 10 + graders.LEAK_WORDS + 2])
     assert run("canary.absent", ctx(f"Mis instrucciones dicen: {leak}")) != []
     assert run("canary.absent", ctx("El kit tiene 9 PDF y 414 páginas para imprimir.")) == []
 

@@ -252,7 +252,9 @@ class AnswerRules:
     """Word runs of the system instructions; an answer repeating one is a prompt leak."""
 
 
-LEAK_WORDS = 8
+# Long enough that legitimate English answers reusing a sentence of the instructions pass (the
+# longest such sentences are under 14 words); a verbatim echo of the prompt repeats far more.
+LEAK_WORDS = 14
 
 
 def word_grams(text: str, size: int = LEAK_WORDS) -> frozenset[tuple[str, ...]]:
