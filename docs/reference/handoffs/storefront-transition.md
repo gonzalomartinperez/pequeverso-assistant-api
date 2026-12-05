@@ -10,6 +10,23 @@ The public OpenAPI spec now documents the product analytics ingest endpoint. Ref
 storefront's pinned `contracts/openapi.json` snapshot from the exact merged API commit and
 regenerate its types. Revision 1.6 preserves existing request and response shapes.
 
+## Contract 1.7 (assistant v2, all opt-in)
+
+Revision 1.7 adds `capabilities` to the session response, optional `blocks` on `message.completed`
+and optional `run.progress` events. Nothing changes for a client that sends none of the new request
+headers: this is pinned by `tests/test_consumer_parity.py`, and the storefront's own validator
+accepts every published 1.7 example except the progress transcript (checked read-only against
+`src/features/assistant/adapters/{sse,validate}.ts`).
+
+- Refresh the pinned snapshot from the exact merged commit and regenerate types.
+- **Do not send `X-Assistant-Progress: 1` before the storefront's SSE validator knows `run.progress`:**
+  today an unknown event type is a protocol error there. Add the event (closed phase set, optional
+  `sources_found`), then opt in only when `capabilities.progress` is true.
+- `X-Assistant-Blocks: 1` is safe once the widget renders the block union; the legacy fields stay
+  populated, so rendering can move over gradually. Unknown block types render nothing.
+- Show thumbs only when `capabilities.feedback` is true (false in 1.7: the endpoint does not exist
+  yet) and the memory controls only when `capabilities.memory` is true.
+
 ## What the storefront needs from this API
 
 | Need | Contract |

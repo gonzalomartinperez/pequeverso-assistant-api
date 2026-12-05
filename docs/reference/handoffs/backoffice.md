@@ -39,3 +39,9 @@ Prometheus text metrics are private and authenticated; OTLP only exports safe ma
 The backoffice's own metrics token is separate from the API ops token; neither reaches client
 props, browser code or URLs. The backoffice owns its authorization, private endpoint and SDK
 contract. vps-ops owns shared receivers and scrapes. See [observability](../observability.md).
+
+## Revision 1.7 (2026-12-05)
+
+The private operations artifacts (`ops.schema.json`, `ops.telemetry.schema.json` and their
+examples) are byte-identical to revision 1.6; `tests/test_consumer_parity.py` pins their digests.
+No backoffice refresh is needed for 1.7.
