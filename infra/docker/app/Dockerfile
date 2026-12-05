@@ -21,10 +21,12 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DATABASE_PATH=/data/assistant.sqlite3
-# Signed Debian security patch not yet present in the pinned official base (zlib1g
-# CVE-2026-76844, CVE-2026-85091). Drop this layer once the base digest ships deb13u1.
+# Signed Debian security patches not yet present in the pinned official base (zlib1g
+# CVE-2026-76844, CVE-2026-85091; glibc CVE-2026-19499, CVE-2026-5435). Drop this layer once the
+# base digest ships zlib1g deb13u1 and glibc 2.41-12+deb13u5.
 RUN apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update \
     && apt-get install -y --no-install-recommends zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
+        libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
         /var/cache/ldconfig/aux-cache
 WORKDIR /app
