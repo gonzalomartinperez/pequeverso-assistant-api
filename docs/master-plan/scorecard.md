@@ -88,6 +88,32 @@ Measured on the worktree: `ruff check` and `ruff format --check` pass (368 files
 | P1-5 community files, CodeQL, SBOM, provenance | Mostly closed | Community files, CODEOWNERS, forms, CodeQL, Scorecard, SBOM artifact present; provenance and publication open, roadmap M7. |
 | P1-6 base-image HIGH policy | Closed | ADR-0016 SLA supersedes the advisory note; Grype fails on fixable High and Critical in `ci.yml` container job. |
 
+## M6 independent re-score (2026-12-05)
+
+Evaluator: fresh reviewer subagent (sonnet, high effort) that saw the repository at `develop` `41a877a`, ran the local checks and read CI state, without `progress.md` or the earlier re-score sections. Rubric v2 rules applied. Subjects are `develop` before #205 (rollback re-apply) and #207 (SLOs); D7 below is therefore re-scored by the lead as pending the evaluator's next pass.
+
+| Axis | M3 | M6 | Main unmet items |
+|---|---:|---:|---|
+| D1 Architecture | 92 | 95 | none found |
+| D2 Code quality | 78 | 94 | Pyrefly still report-only |
+| D3 Tests | 74 | 82 (before the mutation re-baseline) | mutation floors were below 75 at scoring time; full run 47503290217 now shows all 18 modules at or above 75 (#202); no 30-day flake report |
+| D4 CI/CD | 82 | 90 | no published digest (VPS, DR-13); no PR p50 measurement; `checks` alias still temporary |
+| D5 Security and supply chain | 84 | 90 | provenance not published or signed (VPS); Grype ignore for CVE-2026-119170 expires 2026-12-14 |
+| D6 Performance | 80 | 87 | relative ratchet off (2 samples); live TTFT unmeasured (spend) |
+| D7 Observability | 78 | 82 | SLOs undefined at scoring time; defined afterwards in #207 (`docs/reference/slo.md`, burn-rate alerts) |
+| D8 Docs and DX | 78 | 80 | skill activation evals are stubs; no tagged release since 1.0.0 |
+| **Lens 1 mean** | 80.8 | 87.5 | |
+| P1 Error and response contract | 88 | 90 | RFC 9457 shape not served (v2) |
+| P2 Streaming UX | 90 | 86 | live limits unmeasured (spend) |
+| P3 Assistant message quality | 84 | 85 | golden cassettes are scripted; no live pass^3, owner labels or Spanish review (floor 90) |
+| P4 Contract docs and examples | 88 | 94 | none |
+| P5 Parity with the storefront | 84 | 85 | self-pinned hashes, no consumer-driven test |
+| P6 Parity with the backoffice and ops | 84 | 88 | same |
+| **Lens 2 mean** | 86.3 | 88.0 | |
+| Lens 3 assistant messaging | 84 | 88 | no live pass^3 (floor 90) |
+
+No axis reaches 95 except D1; the exit needs the owner (labels, live spend, VPS) for D4 to D7, P2, P3 and Lens 3, plus the work listed in the M6 section of `progress.md`.
+
 ## Per-axis automatic measurement
 
 `scripts/scorecard.py` (M2.12) reads CI artifacts (`coverage.json`, mutmut report, ruff JSON, mypy output, complexity JSON, Grype and Syft output, golden and full-set reports, oasdiff result, Locust CSV, `ci-profile` test result, Scorecard SARIF, README and link checks) and writes `scorecard.json`: per axis the inputs and a pass or fail per critical criterion of rubrics v2. Nightly and on release; it fails when any ratchet loosens or an axis input regresses against the committed baseline. Judgement axes (P3 narrative quality, Lens 3) are scored per release by an independent evaluator agent that sees only the repo, the evidence and the rubric.

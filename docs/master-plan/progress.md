@@ -274,6 +274,34 @@ Parked:
 
 M6, starting with PVA-M6.1 (mutation floors at target), once `checkpoint/M5` is tagged. The M5 parked items above are candidates if their blockers clear.
 
+## M6 — Excellence verified (agent work merged; checkpoint pending)
+
+| Field | Value |
+|---|---|
+| Milestone | M6: tasks merged or parked; `checkpoint/M6` is tagged by the orchestrator after verification. The two consecutive green nightly scorecards have not run yet |
+| Date | 2026-12-05 |
+
+| Task | PR | Result |
+|---|---|---|
+| PVA-M6.8 | #199 | OD-53 grep test over tracked files; allowlist is the five planning files by exact path |
+| PVA-M6.7 | #200 | README on the template with the 1.7 features, contract doc fixes, repository description and topics drafted in `repo-metadata-draft.md` (awaiting owner approval; `gh repo edit` not run) |
+| PVA-M6.6 (in repo) | #201 | `release-candidate` workflow (OCI archives with provenance mode=max and SBOM for API, PostgreSQL 18 and Neo4j 5.26, verified digest, `release-candidate.json`, artifacts only, no push), `promtool check rules`, secrets inventory (names only) with SOPS template, Coolify handoff template (`apply_enabled: false`), day-one runbook |
+| PVA-M6.1 | #202 | tests that kill survivors; full run 47503290217: all 18 scoped modules at or above 75 (page_claims 75.61); floors raised in this docs PR |
+| Flake and image gate | #203 | `test_actual_export_header_stall...` made deterministic (200 of 200 local runs under load); OpenSSL pinned to 3.5.10-1~deb13u1 after the Grype High gate failed every PR |
+| Rollback rehearsal | #204, #205 | revert of #199 merged green, re-applied by reverting the revert, merged green; steps in `docs/how-to/rollback.md` |
+| D7 SLOs | #207 | `docs/reference/slo.md`, burn-rate recording rules and alerts, test tying alerts to SLOs |
+| PVA-M6.4 | this PR | independent re-score in `scorecard.md` |
+
+Parked: PVA-M6.2 (owner labels, DR-05), PVA-M6.3 (live full-set run, spend DR-04), PVA-M6.5 (two nightly scorecards: the last scheduled scorecard run was 2026-11-30; the next is expected 2026-12-07), PVA-M5 feedback endpoint (needs a storage design slice in both profiles), memory and consent (DR-07), PVA-M5.2 and PVA-M3.7 (spend).
+
+Handoffs: storefront (pequeverso) must teach its stream validator `run.progress` before sending `X-Assistant-Progress`; vps-ops registry entries by digest from `release-candidate.json`, secret names, health path choice (`/health/ready` or `/readyz`), Coolify translation, backoffice release-candidate job, full-stack rehearsal on a disposable VM after the owner authorizes it.
+
+Open risks and gaps from the re-score: skill activation evals are stubs; no tagged release (M7); the Grype ignore for CVE-2026-119170 expires 2026-12-14 and the base bump to Python 3.14.11 is not yet released (renew with the owner or bump before 2026-12-14, otherwise `tests/test_container_layout.py` fails from 2026-12-15); PR p50 and flake reports are not measured; consumer-driven contract tests missing.
+
+### Next item
+
+Wait for two consecutive green nightly scorecards; handle the Grype ignore by 2026-12-14; M7 after all repositories reach M6.
+
 ## In-flight tasks
 
 Updated on each task merge (one row per task from `roadmap.md` that is `in-progress` or finished since the last milestone; the roadmap Status column is authoritative). Find the true next task with the RESUME command in `roadmap.md` (last section).
@@ -289,6 +317,9 @@ Updated on each task merge (one row per task from `roadmap.md` that is `in-progr
 | PVA-M5-X | #192, #195 | partly done: blocks, capabilities, progress; feedback, memory endpoints, graph nodes parked (M5 section) | 2026-12-05 |
 | PVA-M5.1, M5.3, M5.4 | #194, #196, #197 | done | 2026-12-05 |
 | PVA-M5.2 | - | parked (live runs, spend) | 2026-12-05 |
+| PVA-M6.1, M6.4, M6.7, M6.8 | #199, #200, #202, this PR | done | 2026-12-05 |
+| PVA-M6.6 | #201 | partly done (in-repo pieces; vps-ops and rehearsal are handoffs) | 2026-12-05 |
+| PVA-M6.2, M6.3, M6.5 | - | parked or pending (labels, spend, nightly scorecards) | 2026-12-05 |
 
 ## Ecosystem status (nine repositories; identical table in every repo)
 
