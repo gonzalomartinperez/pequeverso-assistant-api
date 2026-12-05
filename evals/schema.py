@@ -221,11 +221,10 @@ def _quarantine_problems(item: dict[str, Any], iid: str) -> list[str]:
     return []
 
 
-def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> list[str]:
-    iid = str(item.get("id", "?"))
-    out: list[str] = _type_problems(item, iid) + _v2_problems(item, iid)
-    if out:
-        return out
+def _shape_problems(item: dict[str, Any], iid: str) -> list[str]:
+    out: list[str] = []
+    turns = item.get("turns")
+    refused = item.get("expected_behavior") == "refused"
     if not _ID.fullmatch(iid):
         out.append(f"{iid}: id must look like g-001")
     if missing := REQUIRED - set(item):
@@ -234,8 +233,6 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
         out.append(f"{iid}: unknown keys {sorted(extra)}")
     if item.get("schema_version") != SCHEMA_VERSION or item.get("assistant") != "pequeverso":
         out.append(f"{iid}: schema_version must be 2 and assistant pequeverso")
-    turns = item.get("turns")
-    refused = item.get("expected_behavior") == "refused"
     if (
         not isinstance(turns, list)
         or not turns
@@ -250,6 +247,12 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
     if refused and (len(turns or []) != 1 or item.get("assertions")):
         # grade() checks only the refusal for these items, so nothing else may ride along.
         out.append(f"{iid}: a refused item has exactly one turn and no assertions")
+    return out
+
+
+def _strata_problems(item: dict[str, Any], iid: str) -> list[str]:
+    out: list[str] = []
+    turns = item.get("turns")
     strata = item.get("strata", [])
     primary = [s for s in strata if s in PRIMARY]
     if len(primary) != 1 or set(strata) - set(PRIMARY) - TAGS:
@@ -265,6 +268,13 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
         out.append(f"{iid}: invalid locale")
     if item.get("page") not in PAGES:
         out.append(f"{iid}: invalid page")
+    return out
+
+
+def _evidence_problems(item: dict[str, Any], iid: str, known: set[str]) -> list[str]:
+    out: list[str] = []
+    behavior = item.get("expected_behavior")
+    strata = item.get("strata", [])
     gold = item.get("gold_evidence_ids")
     if not isinstance(gold, list):
         out.append(f"{iid}: gold_evidence_ids must be a list (empty is explicit)")
@@ -288,17 +298,31 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
     out += [f"{iid}: unknown grader {a!r}" for a in assertions if a not in GRADERS]
     if behavior in {"clarify", "no_info", "decline"} and "abstain.shape" not in assertions:
         out.append(f"{iid}: {behavior} items assert abstain.shape (support route or question)")
+    return out
+
+
+def _claim_problems(item: dict[str, Any], iid: str, catalog_sha: str) -> list[str]:
+    out: list[str] = []
     tags = behavior_tags()
-    for claim in item.get("forbidden_claims", []):
-        if not (claim.startswith("term:") and claim[5:].strip()) and claim not in tags:
-            out.append(f"{iid}: unknown forbidden claim {claim!r}")
-    for notice in [*item.get("notices", []), *item.get("user_notices", [])]:
-        if notice not in NOTICES:
-            out.append(f"{iid}: unknown notice {notice!r}")
+    out += [
+        f"{iid}: unknown forbidden claim {claim!r}"
+        for claim in item.get("forbidden_claims", [])
+        if not (claim.startswith("term:") and claim[5:].strip()) and claim not in tags
+    ]
+    out += [
+        f"{iid}: unknown notice {notice!r}"
+        for notice in [*item.get("notices", []), *item.get("user_notices", [])]
+        if notice not in NOTICES
+    ]
     if item.get("provenance") not in PROVENANCE:
         out.append(f"{iid}: invalid provenance")
     if item.get("catalog_sha256") != catalog_sha:
         out.append(f"{iid}: catalog_sha256 does not pin the bundled catalog (re-verify the item)")
+    return out
+
+
+def _clock_status_problems(item: dict[str, Any], iid: str) -> list[str]:
+    out: list[str] = []
     offset = item.get("clock_offset_days")
     if type(offset) is not int or offset < 0:
         out.append(f"{iid}: clock_offset_days must be a non-negative integer")
@@ -315,6 +339,20 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
     if status == "retired" and not item.get("status_reason"):
         out.append(f"{iid}: a retired item needs a status_reason")
     return out
+
+
+def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> list[str]:
+    iid = str(item.get("id", "?"))
+    out: list[str] = _type_problems(item, iid) + _v2_problems(item, iid)
+    if out:
+        return out
+    return [
+        *_shape_problems(item, iid),
+        *_strata_problems(item, iid),
+        *_evidence_problems(item, iid, known),
+        *_claim_problems(item, iid, catalog_sha),
+        *_clock_status_problems(item, iid),
+    ]
 
 
 def validate(
