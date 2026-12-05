@@ -1,0 +1,50 @@
+# HANDOFF TEMPLATE for vps-ops (PVA-M6.6, MV-R). Not applied from this repository and not a
+# Coolify import format: vps-ops owns the control-plane adapter and the real resource.
+# apply_enabled: false semantics (vps-ops ADR 0023): nothing here may be applied to a Coolify
+# instance until the owner enables apply in vps-ops; no VPS exists yet and this file asserts no
+# host fact. Values marked PLACEHOLDER are filled by vps-ops from a release-candidate.json.
+apply_enabled: false
+resource:
+  project: pequeverso-assistant
+  environment: production
+  service: api
+  image: ghcr.io/PLACEHOLDER-owner/pequeverso-assistant-api@sha256:PLACEHOLDER-DIGEST # candidate digest, never a tag
+  source_revision: PLACEHOLDER-GIT-SHA
+  auto_deploy: false
+  port: 8000
+healthcheck:
+  liveness: {path: /healthz, interval: 30s, timeout: 5s} # process only, no dependency
+  readiness: {path: /readyz, expect_status: 200} # deploy verification; 503 blocks acceptance
+  stop_grace_period: 40s # at least 40 s (docs/reference/deployment-contract.md)
+resources: # tested limits, docs/reference/deployment-contract.md; not a VPS capacity claim
+  memory: 256m
+  memory_swap: 256m
+  cpus: 0.5
+  pids_limit: 64
+  read_only_root: true
+  tmpfs: {/tmp: "64m,noexec,nosuid,nodev"}
+  cap_drop: [ALL]
+  no_new_privileges: true
+proxy: # docs/reference/deployment-contract.md, "Routing and proxy (SSE)"
+  route: https://PLACEHOLDER-API-HOST/api/* # path unchanged; health and /internal/* never public
+  sse_paths: [/api/v1/messages] # no buffering or compression; allow at least 90 s of response
+environment: # names only; values come from the secret store (docs/reference/secrets-inventory.md)
+  plain:
+    - ENVIRONMENT
+    - ASSISTANT_ENABLED
+    - AI_PROVIDER
+    - ALLOW_PAID_AI
+    - ALLOWED_ORIGINS
+    - SESSION_COOKIE_SECURE
+    - TRUSTED_PROXY_CIDRS
+    - APPLICATION_STORAGE
+    - KNOWLEDGE_BACKEND
+    - NEO4J_URI
+    - OBSERVABILITY_ENABLED
+  secret_refs: # runtime only, not available at build time
+    - OPENAI_API_KEY
+    - CLIENT_HASH_KEY
+    - OPS_READ_TOKEN
+    - POSTGRES_PRIVATE_DSN
+    - POSTGRES_KNOWLEDGE_DSN
+    - NEO4J_PASSWORD
