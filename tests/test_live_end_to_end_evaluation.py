@@ -390,10 +390,16 @@ def test_first_visible_content_measures_final_only_without_reinterpreting_delta_
     )
     body = "".join("data: " + json.dumps(e) + "\n\n" for e in events)
     ticks = iter([10.0, 12.0, 15.0])
+    # Two reads per event (arrival, then after the callback): arrivals at 0, 0.3, 7.0 s.
+    spacing = iter([0.0, 0.0, 0.3, 0.3, 7.0, 7.0] if stream_delta else [0.0, 0.0, 7.0, 7.0])
+    monkeypatch.setattr(evaluate_end_to_end, "perf_counter", lambda: next(spacing))
     monkeypatch.setattr(evaluate_end_to_end, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text=body))
     with httpx.Client(base_url="http://fixture.invalid", transport=transport) as http:
         result = evaluate_end_to_end.ask(http, "dummy-csrf", "¿Qué incluye?", "es", "dummy-key")
     assert result["first_content_seconds"] == (2.0 if stream_delta else None)
     assert result["first_visible_content_seconds"] == 2.0
+    assert result["streaming_ux"]["first_visible_seconds"] == 2.0
+    assert result["streaming_ux"]["max_gap_seconds"] == pytest.approx(6.7 if stream_delta else 7.0)
+    assert result["streaming_ux"]["findings"] == ["gap_too_long"]
     assert result["duration_seconds"] == 5.0

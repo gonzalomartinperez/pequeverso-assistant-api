@@ -463,6 +463,21 @@ rejects positive reminders ("No olvides…" / "Do not forget…") about unsuppor
 while preserving honest denials and the published seven-day window. Canonical fixture guards
 include the false window; frozen real matrices and historical checkpoints are unchanged.
 
+## Streaming UX limits (PVA-M5.1)
+
+Two lanes assert how the stream feels, with different clocks:
+
+- **Fixture lane (nightly load, `tests/load/sse_load.py`).** Besides `ttfe` (first event of any kind,
+  which is `run.started`), the report carries `ttfd_seconds`: time to the first `message.delta`, or
+  to `message.completed` when no delta was shown. The gate is p95 below 2.5 s (the assistant-quality plan's starting value) and every completed run must contribute a sample; the inter-event gap
+  gate (p95 below 0.5 s) and the scorecard (`ttfd_p95_seconds`) follow the same report. Reports from
+  before this change have no `ttfd_seconds` and read as unmeasured, never as zero.
+- **Live lane (`scripts/evaluate_end_to_end.py`, spend-gated).** Each turn result carries
+  `streaming_ux` from `evals/streaming_ux.py`: first visible text under 8 s and no silence of 6 s
+  or more between data events, with `findings` naming any miss. The limits are generous starting
+  points; the first authorized live pass^3 records the measured baseline and then they ratchet.
+  The evaluator only records the verdict; no live run was made for this change.
+
 ## Offline acknowledgment of a known-usage interruption
 
 A resource-window interruption is not a provider failure or permission to retry. After preserving

@@ -32,6 +32,9 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterable, AsyncIterator
 
 TTFE_P95_LIMIT = 1.5
+# Time to the first visible answer text (first message.delta, else message.completed). `ttfe` is
+# the first event of any kind, which is run.started and says nothing about what the visitor sees.
+TTFD_P95_LIMIT = 2.5
 GAP_P95_LIMIT = 0.5
 # Generous: an overloaded CI or developer host can take tens of seconds to import and bind.
 READY_TIMEOUT_SECONDS = 60
@@ -134,6 +137,18 @@ def event_timings(started: float, timestamps: list[float]) -> tuple[float | None
     return timestamps[0] - started, [right - left for left, right in pairwise(timestamps)]
 
 
+def visible_text(event: dict) -> bool:
+    """Same rule as the live lane: a non-empty delta, or a completed message with content."""
+    if event.get("type") == "message.delta":
+        return bool(str(event.get("text", "")).strip())
+    message = event.get("message")
+    return (
+        event.get("type") == "message.completed"
+        and isinstance(message, dict)
+        and bool(str(message.get("content", "")).strip())
+    )
+
+
 def rss_kib(status: str) -> int | None:
     for line in status.splitlines():
         if line.startswith("VmRSS:"):
@@ -151,6 +166,7 @@ def rss_growth(samples: list[int]) -> float | None:
 class Measurement:
     status: int | None = None
     ttfe: float | None = None
+    ttfd: float | None = None
     gaps: list[float] = field(default_factory=list)
     terminal: str | None = None
     code: str | None = None
@@ -178,11 +194,15 @@ class Measurement:
 
 def evaluate_thresholds(report: dict, duration: float) -> dict[str, bool | None]:
     ttfe = report["ttfe_seconds"]["p95"]
+    ttfd = report["ttfd_seconds"]["p95"]
     gap = report["gap_seconds"]["p95"]
     growth = report["rss"]["growth_percent"]
     return {
         "observations": report["counts"]["completed"] > 0,
         "ttfe_p95": ttfe is not None and ttfe < TTFE_P95_LIMIT,
+        "ttfd_p95": ttfd is not None and ttfd < TTFD_P95_LIMIT,
+        # A completed run with no visible text must not silently drop out of the p95.
+        "ttfd_coverage": report["ttfd_seconds"]["samples"] >= report["counts"]["completed"],
         "gap_p95": gap is not None and gap < GAP_P95_LIMIT,
         "error_rate": report["error_rate"] < ERROR_RATE_LIMIT,
         "premature_close_rate": report["premature_close_rate"] < PREMATURE_CLOSE_RATE_LIMIT,
@@ -221,6 +241,7 @@ def build_report(
             "failure_codes": dict(Counter(m.code for m in measurements if m.code)),
         },
         "ttfe_seconds": distribution([m.ttfe for m in measurements if m.ttfe is not None]),
+        "ttfd_seconds": distribution([m.ttfd for m in measurements if m.ttfd is not None]),
         "gap_seconds": distribution([gap for m in measurements for gap in m.gaps]),
         "error_rate": errors / attempts if attempts else 0,
         "premature_close_rate": sum(m.premature for m in measurements) / attempts
@@ -236,6 +257,7 @@ def build_report(
         },
         "thresholds": {
             "ttfe_p95_seconds_lt": TTFE_P95_LIMIT,
+            "ttfd_p95_seconds_lt": TTFD_P95_LIMIT,
             "gap_p95_seconds_lt": GAP_P95_LIMIT,
             "error_rate_lt": ERROR_RATE_LIMIT,
             "premature_close_rate_lt": PREMATURE_CLOSE_RATE_LIMIT,
@@ -266,6 +288,8 @@ async def measure_message(http: httpx.AsyncClient, csrf: str, question: str) -> 
                 return result
             async for event in iter_sse(response.aiter_bytes()):
                 timestamps.append(time.monotonic())
+                if result.ttfd is None and visible_text(event):
+                    result.ttfd = timestamps[-1] - started
                 if event.get("type") in TERMINAL:
                     result.terminal = str(event["type"])
                     result.code = event.get("code")
