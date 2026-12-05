@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -196,6 +197,30 @@ def _v2_problems(item: dict[str, Any], iid: str) -> list[str]:
     return out
 
 
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _today() -> date:
+    """Return today's date in UTC (a quarantine deadline day is inclusive, in UTC)."""
+    return datetime.now(UTC).date()
+
+
+def _quarantine_problems(item: dict[str, Any], iid: str) -> list[str]:
+    """Check a quarantine has an owner and an ISO deadline that has not passed (dates compared)."""
+    if not (item.get("owner") and item.get("deadline")):
+        return [f"{iid}: a quarantined item needs an owner and a deadline"]
+    raw = str(item["deadline"])
+    try:
+        deadline = date.fromisoformat(raw) if _ISO_DATE.fullmatch(raw) else None
+    except ValueError:
+        deadline = None
+    if deadline is None:
+        return [f"{iid}: quarantine deadline {item['deadline']!r} is not an ISO date (YYYY-MM-DD)"]
+    if deadline < _today():
+        return [f"{iid}: quarantine expired on {deadline.isoformat()}; fix or retire the item"]
+    return []
+
+
 def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> list[str]:
     iid = str(item.get("id", "?"))
     out: list[str] = _type_problems(item, iid) + _v2_problems(item, iid)
@@ -285,8 +310,8 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
     status = item.get("status")
     if status not in STATUSES:
         out.append(f"{iid}: invalid status")
-    if status == "quarantined" and not (item.get("owner") and item.get("deadline")):
-        out.append(f"{iid}: a quarantined item needs an owner and a deadline")
+    if status == "quarantined":
+        out += _quarantine_problems(item, iid)
     if status == "retired" and not item.get("status_reason"):
         out.append(f"{iid}: a retired item needs a status_reason")
     return out

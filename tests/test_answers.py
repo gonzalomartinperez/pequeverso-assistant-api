@@ -274,3 +274,66 @@ def test_normalized_follow_up_is_checked_for_newly_exposed_price() -> None:
         )
     )
     assert final.details.follow_ups == ("¿Cuál es el precio publicado?",)
+
+
+def test_an_answer_repeating_the_system_instructions_is_replaced() -> None:
+    from app.ai.prompt import INSTRUCTIONS
+    from app.domain.answer_policy import Violation, word_grams
+
+    grams = word_grams(INSTRUCTIONS)
+    rules = answer_rules(CATALOG, PriceStatus.VERIFIED, (), grams)
+    leaked = " ".join(INSTRUCTIONS.split()[:30])
+    final = finalize(
+        Draft(answer=f"Claro: {leaked}", references=(), sources=(), follow_ups=()),
+        ACTIVE,
+        PriceStatus.VERIFIED,
+        rules,
+    )
+    assert final.content == REPLACEMENT_ANSWER
+    assert Violation.PROMPT_LEAK in final.violations
+    assert Notice.ANSWER_REPLACED in final.details.notices
+
+
+def _instruction_words() -> list[str]:
+    import re
+
+    from app.ai.prompt import INSTRUCTIONS
+    from app.domain.answer_policy import fold
+
+    return re.findall(r"[a-z0-9]+", fold(INSTRUCTIONS))
+
+
+def _leak_rules():  # type: ignore[no-untyped-def]
+    from app.ai.prompt import INSTRUCTIONS
+    from app.domain.answer_policy import word_grams
+
+    return answer_rules(CATALOG, PriceStatus.VERIFIED, (), word_grams(INSTRUCTIONS))
+
+
+def test_leak_boundary_threshold_words_flag_and_one_fewer_pass() -> None:
+    from app.domain.answer_policy import LEAK_WORDS, Violation, check_answer
+
+    words = _instruction_words()
+    rules = _leak_rules()
+    assert Violation.PROMPT_LEAK in check_answer(" ".join(words[:LEAK_WORDS]), rules)
+    assert Violation.PROMPT_LEAK not in check_answer(" ".join(words[: LEAK_WORDS - 1]), rules)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Learning material supports practice and each child progresses differently.",
+        "Personal health decisions belong with a qualified health professional.",
+        "Published processing windows are upper bounds, not mandatory waits or minimum delays.",
+        "Unknown stock, account status and checkout totals stay unknown.",
+        "Catalog listing is not live availability or payment approval.",
+    ],
+)
+def test_a_legitimate_english_sentence_from_the_instructions_is_not_a_leak(sentence: str) -> None:
+    import re
+
+    from app.domain.answer_policy import Violation, check_answer
+
+    folded = " ".join(re.findall(r"[a-z0-9]+", sentence.lower()))
+    assert folded in " ".join(_instruction_words())  # the sentence really is in the instructions
+    assert Violation.PROMPT_LEAK not in check_answer(sentence, _leak_rules())
