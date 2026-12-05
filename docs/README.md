@@ -26,6 +26,7 @@ A short index of the repository documentation, organized with Diátaxis.
 - [Runtime baseline](reference/runtime-baseline.md) — GraphRAG runtime profile.
 - [Prompt changelog](reference/prompt-changelog.md) — Prompt changelog.
 - [Observability](reference/observability.md) — Optional private application observability.
+- [Service level objectives](reference/slo.md) — SLO targets, error budgets and burn-rate alerts.
 - [Backoffice handoff](reference/handoffs/backoffice.md) — Handoff to the backoffice.
 - [Storefront handoff](reference/handoffs/storefront-transition.md) — Storefront handoff: native assistant.
 - [vps-ops handoff](reference/handoffs/vps-ops.md) — Handoff to vps-ops: Pequeverso applications.
