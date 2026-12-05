@@ -6,9 +6,9 @@ private backoffice `pequeverso-backoffice` (previously `pequeverso-assistant-bac
 (`contract_revision` in `SessionOut` and `contracts/manifest.json`). Revision **1.1** added: `starters`, `locale`, `language`, notice `language_unsupported`,
 and the private operations API. Revision **1.2** adds `pricing` (the rate source used for
 estimates) and `recent` (up to 50 latest runs with opaque ids) to the private ops summary only;
-the browser response contract is unchanged from1.1. Revision **1.3** adds optional nested
-`context` navigation/presentation hints to `MessageIn`; existing1.0–1.2 clients work unchanged,
-and the private ops schema is unchanged from1.2.
+the browser response contract is unchanged from 1.1. Revision **1.3** adds optional nested
+`context` navigation/presentation hints to `MessageIn`; existing 1.0–1.2 clients work unchanged,
+and the private ops schema is unchanged from 1.2.
 Revision **1.4** adds optional `MessageIn.response_language: "es" | null` for the Spanish-native
 storefront. Omitted/null preserves the legacy ES/EN selection and exact request fingerprint;
 neither the response language enum nor existing English history is removed.
@@ -34,7 +34,6 @@ Revision **1.7** (assistant v2, additive; every feature is off until its server 
   (dual write). Cards come from the catalog by id, never from model text, and prices appear only
   when verified. An unknown block `type` renders nothing. Example:
   `contracts/examples/stream.blocks.sse`; per-block examples in `contracts/examples/blocks/`.
-
 - `run.progress` events, only when the request sends `X-Assistant-Progress: 1` and
   `capabilities.progress` is true. Payload: `phase` (`understanding`, `reading`, `writing`,
   `verifying`; `retrieving` and `checking_web` are reserved). Phases move forward only and may be
@@ -312,7 +311,7 @@ selection/bilingual notice above; this is not a global Spanish-only restriction 
 The server selects Spanish in the model request and response metadata. Neither that metadata
 nor final grounding validates the actual prose language of every provider sentence; provisional
 SSE text is still provisional. Real-model language/quality review remains an activation gate.
-Require backend contract revision at least1.4 before enabling this native policy. This additive
+Require backend contract revision at least 1.4 before enabling this native policy. This additive
 field authorizes no storefront activation or deployment.
 
 **Starters (1.1).** `SessionOut.starters` holds up to four opening questions in the requested
@@ -344,7 +343,7 @@ checked cumulative sentence/paragraph prefixes, not raw provider token fragments
 bounded deterministic recognizers, not complete semantic verification. A later rejected
 sentence can still cause replacement of an earlier valid prefix; some answers have no delta.
 The remaining text is sent only after complete canonical validation, with known usage retained
-if the visitor disconnects. These presentation changes do not change v1 revision1.4.
+if the visitor disconnects. These presentation changes do not change v1 revision 1.4.
 
 **Interruption.** If the connection drops before a terminal event, the client cannot know
 whether the answer was stored: a drop after the server finished leaves a completed run, a drop
@@ -644,5 +643,5 @@ SSE stage is introduced. Stored citations/history/replays remain immutable after
 
 The owner-authorized default-OFF channel has its own Peque input profile and private report,
 `schema_version: 1`, documented in [product-analytics.md](product-analytics.md). It does not change
-chat v1, SSE, ops1.2 or telemetry1.0, and its explicit schemas are independent of the existing
+chat v1, SSE, ops 1.2 or telemetry 1.0, and its explicit schemas are independent of the existing
 public OpenAPI document. No Store producer or production collection is enabled by these artifacts.

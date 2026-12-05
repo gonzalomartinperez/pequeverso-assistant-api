@@ -21,7 +21,9 @@ Spanish ([ADR-0006](docs/decisions/ADR-0006-native-spanish-compatible-policy.md)
 ## Highlights
 
 - Versioned HTTP and SSE contract for the storefront, with exported artifacts in
-  [`contracts/`](contracts/manifest.json) and a drift check in CI.
+  [`contracts/`](contracts/manifest.json) and a drift check in CI. Revision 1.7 adds, all
+  additive and off until a server flag is on: `capabilities` on the session, typed answer
+  `blocks` and opt-in `run.progress` events ([API contract](docs/reference/api-contract.md)).
 - Grounded answers: ids resolved against the catalog, prices withheld when unverified, one
   accountable generation per turn and no automatic model retries.
 - Public GraphRAG: lexical, vector and bounded graph retrieval behind a finite LangGraph flow
@@ -80,7 +82,9 @@ curl -s -c /tmp/j -H 'Origin: http://localhost:3000' -H 'Content-Type: applicati
 ```
 
 Ask a question with that token and a unique idempotency key; the answer streams as SSE
-(`run.started`, `message.delta`, then the authoritative `message.completed`):
+(`run.started`, `message.delta`, then the authoritative `message.completed`). Clients that
+send `X-Assistant-Blocks: 1` or `X-Assistant-Progress: 1` also receive typed `blocks` or
+`run.progress` events when the session's `capabilities` enable them:
 
 ```bash
 curl -N -b /tmp/j -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
@@ -94,13 +98,18 @@ of the native assistant are in [`docs/verification/assistant/`](docs/verificatio
 
 ## Quality
 
-- [Scorecard](docs/master-plan/scorecard.md): axes and thresholds tracked per repository.
-- [`ratchets/`](ratchets/): committed baselines for lint, complexity, coverage, mutation,
-  retrieval, golden set and performance; they can only improve.
-- [Evaluation](docs/reference/evaluation.md): fixture suites check the pipeline and guards;
-  real-model reports are separate and need owner authorization.
-- [CI profile](docs/reference/ci.md): static analysis, import-layer contracts, type checks,
-  tests, contract drift, container smoke, secret and vulnerability scans.
+| Gate | Tool | Threshold |
+| --- | --- | --- |
+| Required check | `ci-gate` ([CI profile](docs/reference/ci.md)) | green on every PR |
+| Static, types, layers | ruff, mypy, vulture, import-linter, complexity ratchet | no new findings |
+| Tests and coverage | pytest | floors in [`ratchets/coverage.json`](ratchets/coverage.json), only rise |
+| Golden set | cassette replay ([evaluation](docs/reference/evaluation.md)) | pass rate in [`ratchets/golden.json`](ratchets/golden.json) |
+| Mutation | mutation ratchet | per-module scores in [`ratchets/mutation.json`](ratchets/mutation.json) |
+| Contract | `contracts.export --check` | no drift from the code |
+
+Scorecard: [docs/master-plan/scorecard.md](docs/master-plan/scorecard.md). All
+[`ratchets/`](ratchets/) baselines can only improve. Real-model reports are separate and need
+owner authorization.
 
 ## Documentation
 
@@ -115,12 +124,14 @@ The index is [`docs/README.md`](docs/README.md), organized with Diátaxis:
 ## Ecosystem
 
 | Repository | Role |
-| --- | --- |
-| `pequeverso` | Storefront; consumes the public v1 contract through its native assistant |
-| `pequeverso-assistant-api` | This repository: the assistant backend |
-| `pequeverso-backoffice` | Private operations consumer of the ops summary |
-| `vps-ops` | Private; builds, deploys and observes the services |
-| `engineering-standards` | Shared CI workflows, templates and standards |
+|---|---|
+| [portfolio](https://github.com/gonzalomartinperez/portfolio) | Public bilingual portfolio site |
+| [portfolio-assistant-api](https://github.com/gonzalomartinperez/portfolio-assistant-api) | Portfolio assistant API (RAG, evals) |
+| [portfolio-backoffice](https://github.com/gonzalomartinperez/portfolio-backoffice) | Portfolio backoffice (IAM, operations) |
+| [pequeverso](https://github.com/gonzalomartinperez/pequeverso) | Pequeverso public store site |
+| [pequeverso-assistant-api](https://github.com/gonzalomartinperez/pequeverso-assistant-api) | Pequeverso shopping assistant API |
+| [pequeverso-backoffice](https://github.com/gonzalomartinperez/pequeverso-backoffice) | Pequeverso backoffice (IAM, operations) |
+| vps-ops (private) | Operations CLI and deploy contract |
 
 ## Contributing and security
 
@@ -130,7 +141,8 @@ vulnerabilities as described in [SECURITY.md](SECURITY.md). Questions go through
 
 ## Scope and limits
 
-- Not deployed: the storefront widget stays disabled by flag until the deployment gates in
+- Deployment belongs to `vps-ops`; the storefront widget is disabled by default behind a
+  build-time flag until the gates in the
   [deployment contract](docs/reference/deployment-contract.md) are verified.
 - Fixture mode is the default; paid model calls and live evaluations need the owner's
   explicit authorization.
