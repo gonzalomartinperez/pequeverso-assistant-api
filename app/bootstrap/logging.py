@@ -54,6 +54,7 @@ _EVENTS: dict[str, dict[str, frozenset[str]]] = {
         "provider_open": frozenset({"outcome", "error"}),
         "provider_stream": frozenset({"outcome", "reason"}),
     },
+    "app.presentation.streaming": {"blocks": frozenset({"outcome"})},
     "app.adapters.official_help": {"official_help": frozenset({"outcome", "topic"})},
     "app.adapters.observability.telemetry": {
         "telemetry_export": frozenset({"outcome"}),

@@ -340,6 +340,24 @@
             }
           },
           {
+            "name": "x-assistant-blocks",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Send `1` to receive typed `blocks` on `message.completed` (since 1.7). Ignored unless `capabilities.blocks` is true.",
+              "title": "X-Assistant-Blocks"
+            },
+            "description": "Send `1` to receive typed `blocks` on `message.completed` (since 1.7). Ignored unless `capabilities.blocks` is true."
+          },
+          {
             "name": "x-csrf-token",
             "in": "header",
             "required": false,
@@ -833,6 +851,46 @@
         "title": "AvailabilityOut",
         "description": "Report whether the assistant accepts new questions and why it may be unavailable."
       },
+      "CapabilitiesOut": {
+        "properties": {
+          "blocks": {
+            "type": "boolean",
+            "title": "Blocks",
+            "description": "`blocks` are returned when `X-Assistant-Blocks: 1` is sent."
+          },
+          "progress": {
+            "type": "boolean",
+            "title": "Progress",
+            "description": "`run.progress` events are streamed when `X-Assistant-Progress: 1` is sent."
+          },
+          "memory": {
+            "type": "boolean",
+            "title": "Memory",
+            "description": "The visitor-memory endpoints exist (opt-in; off by default)."
+          },
+          "feedback": {
+            "type": "boolean",
+            "title": "Feedback",
+            "description": "The feedback endpoint exists; hide thumbs when false."
+          },
+          "web": {
+            "type": "boolean",
+            "title": "Web",
+            "description": "Live web evidence beyond the catalog is available."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "blocks",
+          "progress",
+          "memory",
+          "feedback",
+          "web"
+        ],
+        "title": "CapabilitiesOut",
+        "description": "Say which optional features this server has switched on (since 1.7).\n\nA client renders only what exists: it hides a control whose capability is false and never\nfakes one. Every member is false until its feature ships and its flag is on."
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -1110,6 +1168,22 @@
             "title": "Language",
             "description": "Language of `content` (since 1.1). Use it as the lang attribute.",
             "default": "es"
+          },
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks",
+            "description": "Ordered typed blocks (since 1.7); present only on `message.completed` when the request sent `X-Assistant-Blocks: 1` and the server enabled them. Each item follows `contracts/blocks.schema.json`; the legacy fields above stay populated (dual write). Render an unknown `type` as nothing."
           }
         },
         "additionalProperties": false,
@@ -1396,11 +1470,15 @@
             "title": "Starters",
             "description": "Up to 4 opening questions from approved catalog topics, in the requested locale (since 1.1)."
           },
+          "capabilities": {
+            "$ref": "#/components/schemas/CapabilitiesOut",
+            "description": "Optional features switched on for this server (since 1.7)."
+          },
           "contract_revision": {
             "type": "string",
             "title": "Contract Revision",
             "description": "Additive revision within v1.",
-            "default": "1.6"
+            "default": "1.7"
           }
         },
         "additionalProperties": false,

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, TypedDict, Unpack
+import logging
+from typing import TYPE_CHECKING, Any, TypedDict, Unpack
 
 from starlette.responses import StreamingResponse
 
@@ -28,12 +29,20 @@ from app.presentation.events import (
 from app.presentation.schemas import MessageOut
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
+    from collections.abc import (
+        AsyncGenerator,
+        AsyncIterator,
+        Awaitable,
+        Callable,
+        Mapping,
+        Sequence,
+    )
 
     from starlette.background import BackgroundTask
     from starlette.types import Receive, Scope, Send
 
     from app.application.ports import Clock
+    from app.domain.conversation import Message
     from app.presentation.events import StreamEvent
 
 
@@ -43,6 +52,8 @@ class _StreamingOptions(TypedDict, total=False):
     media_type: str | None
     background: BackgroundTask | None
 
+
+log = logging.getLogger(__name__)
 
 SSE_HEADERS = {
     "Cache-Control": "no-cache, no-store, no-transform",
@@ -68,7 +79,23 @@ def encode(event: StreamEvent) -> bytes:
     )
 
 
-def _wire(event: RunEvent, run_id: str, sequence: int, clock: Clock) -> list[StreamEvent]:
+type BlocksFor = Callable[[Message], Sequence[dict[str, Any]] | None]
+
+
+def _safe_blocks(blocks: BlocksFor | None, message: Message) -> Sequence[dict[str, Any]] | None:
+    """Blocks are optional extras: a builder failure must never lose the stored answer."""
+    if blocks is None:
+        return None
+    try:
+        return blocks(message)
+    except Exception:
+        log.warning('{"operation":"blocks","outcome":"failed"}')
+        return None
+
+
+def _wire(
+    event: RunEvent, run_id: str, sequence: int, clock: Clock, blocks: BlocksFor | None = None
+) -> list[StreamEvent]:
     base = {"run_id": run_id, "timestamp": clock.now()}
     match event:
         case RunStarted(user_message=message):
@@ -83,7 +110,11 @@ def _wire(event: RunEvent, run_id: str, sequence: int, clock: Clock) -> list[Str
             return [MessageDeltaEvent(**base, sequence=sequence, text=text)]
         case AnswerCompleted(message=message):
             return [
-                MessageCompletedEvent(**base, sequence=sequence, message=MessageOut.of(message)),
+                MessageCompletedEvent(
+                    **base,
+                    sequence=sequence,
+                    message=MessageOut.of(message, _safe_blocks(blocks, message)),
+                ),
                 RunCompletedEvent(**base, sequence=sequence + 1),
             ]
         case RunFailed(code=code):
@@ -100,7 +131,9 @@ def _wire(event: RunEvent, run_id: str, sequence: int, clock: Clock) -> list[Str
     raise TypeError(type(event).__name__)
 
 
-async def sse_body(run: Run, clock: Clock, heartbeat_seconds: float) -> AsyncGenerator[bytes]:
+async def sse_body(
+    run: Run, clock: Clock, heartbeat_seconds: float, *, blocks: BlocksFor | None = None
+) -> AsyncGenerator[bytes]:
     """Stream sequenced run events and emit keep-alive comments while waiting."""
     sequence = 0
     terminal = False
@@ -120,7 +153,7 @@ async def sse_body(run: Run, clock: Clock, heartbeat_seconds: float) -> AsyncGen
                 break
             finally:
                 pending = None
-            for wire in _wire(event, run.id, sequence, clock):
+            for wire in _wire(event, run.id, sequence, clock, blocks):
                 sequence += 1
                 terminal = terminal or wire.type in ("run.completed", "run.failed", "run.cancelled")
                 yield encode(wire)

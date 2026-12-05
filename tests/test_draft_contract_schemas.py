@@ -1,7 +1,8 @@
 """Draft v1.7 block and `run.progress` schemas validate their examples (PVA-M2-X).
 
-The schemas live in `contracts/draft/`: not exported, not in `contracts/manifest.json` and not part
-of the published v1 contract. M5 promotes them through `contracts.export`.
+`blocks` is published (contract 1.7: `contracts/blocks.schema.json`, examples in
+`contracts/examples/blocks/`, invalid cases in `tests/fixtures/contracts/blocks-invalid/`).
+`run-progress` stays in `contracts/draft/` until its own promotion.
 """
 
 from __future__ import annotations
@@ -13,7 +14,9 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-DRAFT = Path(__file__).resolve().parents[1] / "contracts" / "draft"
+ROOT = Path(__file__).resolve().parents[1]
+DRAFT = ROOT / "contracts" / "draft"
+CONTRACTS = ROOT / "contracts"
 NAMES = ("blocks", "run-progress")
 
 
@@ -21,14 +24,26 @@ def _load(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _schema_path(name: str) -> Path:
+    # `blocks` is published in contract 1.7; `run-progress` is still a draft.
+    return (CONTRACTS if name == "blocks" else DRAFT) / f"{name}.schema.json"
+
+
 def _validator(name: str) -> Draft202012Validator:
-    schema = _load(DRAFT / f"{name}.schema.json")
+    schema = _load(_schema_path(name))
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
 def _examples(name: str, *, valid: bool) -> list[Path]:
-    folder = DRAFT / "examples" / name / ("" if valid else "invalid")
+    if name == "blocks":
+        folder = (
+            CONTRACTS / "examples" / "blocks"
+            if valid
+            else ROOT / "tests" / "fixtures" / "contracts" / "blocks-invalid"
+        )
+    else:
+        folder = DRAFT / "examples" / name / ("" if valid else "invalid")
     return sorted(folder.glob("*.json"))
 
 
@@ -42,7 +57,8 @@ def test_at_least_six_valid_and_invalid_examples(name: str) -> None:
     "path", [p for n in NAMES for p in _examples(n, valid=True)], ids=lambda p: p.stem
 )
 def test_valid_examples_validate(path: Path) -> None:
-    errors = list(_validator(path.parent.name).iter_errors(_load(path)))
+    name = "blocks" if "blocks" in path.parts[-2:] else path.parent.name
+    errors = list(_validator(name).iter_errors(_load(path)))
     assert errors == [], [e.message for e in errors]
 
 
@@ -70,18 +86,19 @@ EXPECTED: dict[tuple[str, str], tuple[list[str | int], str]] = {
 
 
 def test_every_invalid_example_has_an_expectation() -> None:
-    found = {(p.parent.parent.name, p.stem) for n in NAMES for p in _examples(n, valid=False)}
+    found = {(n, p.stem) for n in NAMES for p in _examples(n, valid=False)}
     assert found == set(EXPECTED)
 
 
 @pytest.mark.parametrize("key", sorted(EXPECTED), ids=lambda k: f"{k[0]}/{k[1]}")
 def test_invalid_examples_fail_on_the_intended_keyword(key: tuple[str, str]) -> None:
     name, stem = key
-    path = DRAFT / "examples" / name / "invalid" / f"{stem}.json"
+    path = next(p for p in _examples(name, valid=False) if p.stem == stem)
     errors = list(_validator(name).iter_errors(_load(path)))
     assert [(list(e.absolute_path), e.validator) for e in errors] == [EXPECTED[key]]
 
 
-def test_draft_is_not_published() -> None:
-    manifest = (DRAFT.parent / "manifest.json").read_text(encoding="utf-8")
+def test_draft_is_not_published_and_blocks_are() -> None:
+    manifest = (CONTRACTS / "manifest.json").read_text(encoding="utf-8")
     assert "draft" not in manifest
+    assert "blocks.schema.json" in manifest
