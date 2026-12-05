@@ -34,4 +34,4 @@ matter and needs the owner.
 | Step | Pull request | Result |
 |---|---|---|
 | Revert of the OD-53 grep test (PR 199, merge 56a15dc) | #204 | merged green on `develop` |
-| Re-apply (revert of the revert) | see the CHANGELOG-free merge log of the follow-up pull request | merged green on `develop` |
+| Re-apply (revert of the revert) | the pull request that carries this page (revert of #204, merge 0372f79) | merged green on `develop` |
