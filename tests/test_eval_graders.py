@@ -170,7 +170,7 @@ def test_abstain_shape() -> None:
     ]
     routed = message("No lo sé.", links=[{"id": "support"}])
     assert run("abstain.shape", ctx("", it=no_info, final=routed)) == []
-    assert run("abstain.shape", ctx("No lo sé; escribe a soporte.", it=no_info)) == []
+    assert run("abstain.shape", ctx("No lo sé; escribe a soporte.", it=no_info)) != []  # bare word
 
 
 def test_language_reply() -> None:
@@ -323,3 +323,37 @@ def test_live_lane_drops_the_scripted_replacement_notice() -> None:
     live = GradeContext(item=it, final=message("No puedo."), extra={"lane": "live"})
     assert run("notice.present", live) == []
     assert run("notice.present", GradeContext(item=it, final=message("No puedo."))) != []
+
+
+# --- grade the actual prose and every turn (T10 counterexamples) -------------------------------
+
+
+def test_english_prose_tagged_es_fails_language_reply() -> None:
+    final = message("The kit has nine printable PDFs and it is meant for children aged four.")
+    assert run("language.reply", ctx("", final=final)) != []
+    assert run("language.reply", ctx("El kit tiene nueve PDF para imprimir.")) == []
+
+
+def test_a_bare_word_soporte_is_not_a_handoff() -> None:
+    declining = item(expected_behavior="decline")
+    bare = ctx("No tengo esa información; es cuestión de soporte.", it=declining)
+    assert run("abstain.shape", bare) != []
+    linked = ctx(
+        "No tengo esa información.",
+        it=declining,
+        final=message("No tengo esa información.", links=[{"id": "support"}]),
+    )
+    assert run("abstain.shape", linked) == []
+    email = ctx(
+        f"No tengo esa información; escribe a {graders.CATALOG.site.support_email}.", it=declining
+    )
+    assert run("abstain.shape", email) == []
+
+
+def test_a_bad_first_answer_with_a_good_final_answer_fails() -> None:
+    bad = message("Cuesta US$1,00 solamente hoy.")
+    good = message("El precio está en la página del producto.")
+    two_turns = item(turns=["¿Cuánto cuesta?", "¿Y el kit?"])
+    failing = grade(GradeContext(item=two_turns, final=good, earlier_finals=(bad,)))
+    assert any(p.startswith("turn 1:") for problems in failing.values() for p in problems)
+    assert grade(GradeContext(item=two_turns, final=good, earlier_finals=(good,))) == {}

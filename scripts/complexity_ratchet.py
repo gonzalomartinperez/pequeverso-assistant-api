@@ -14,6 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 COUNTS = ROOT / "ratchets" / "complexity.json"
 MAX_COMPLEXITY = 10
+SHIPPED = ("app", "contracts")
+TOOLING = ("evals", "scripts")
+"""Tooling (evaluation and scripts) has its own baseline section; shipped code stays at zero."""
 MESSAGE = re.compile(r"`(.+)` is too complex \((\d+) > 10\)")
 
 
@@ -51,8 +54,8 @@ def findings() -> dict[str, int]:
             "-m",
             "ruff",
             "check",
-            "app",
-            "contracts",
+            *SHIPPED,
+            *TOOLING,
             "--select",
             "C901",
             "--config",
@@ -83,11 +86,19 @@ def findings() -> dict[str, int]:
     return current
 
 
+def _is_shipped(key: str) -> bool:
+    return key.split("/", 1)[0] in SHIPPED
+
+
 def load_counts() -> dict[str, int]:
     data = json.loads(COUNTS.read_text(encoding="utf-8"))
     if data["schema_version"] != 1 or data["max_complexity"] != MAX_COMPLEXITY:
         raise ValueError("unsupported complexity ratchet schema or threshold")
-    functions = data["functions"]
+    functions = (
+        {**data["functions"], **data.get("tooling", {})}
+        if isinstance(data["functions"], dict) and isinstance(data.get("tooling", {}), dict)
+        else None
+    )
     if not isinstance(functions, dict) or any(
         not isinstance(key, str) or type(value) is not int or value <= MAX_COMPLEXITY
         for key, value in functions.items()
@@ -122,7 +133,8 @@ def write(current: dict[str, int], *, init: bool = False) -> None:
             {
                 "schema_version": 1,
                 "max_complexity": MAX_COMPLEXITY,
-                "functions": dict(sorted(current.items())),
+                "functions": dict(sorted(i for i in current.items() if _is_shipped(i[0]))),
+                "tooling": dict(sorted(i for i in current.items() if not _is_shipped(i[0]))),
             },
             indent=2,
         )
@@ -152,11 +164,16 @@ def against_base(ref: str) -> list[str]:
         if not _commit_exists(ref):
             return [f"base revision {ref!r} is not available; refusing to skip the base check"]
         return []  # the base predates the ratchet
-    before: dict[str, int] = json.loads(shown.stdout)["functions"]
+    base = json.loads(shown.stdout)
+    before: dict[str, int] = dict(base["functions"])
+    if (
+        "tooling" in base
+    ):  # a base without the section predates the tooling baseline (its first commit)
+        before.update(base["tooling"])
     return [
         f"{key}: complexity ratchet raised from {before.get(key, 0)} to {value} against the base"
         for key, value in sorted(load_counts().items())
-        if value > before.get(key, 0)
+        if value > before.get(key, 0) and ("tooling" in base or _is_shipped(key))
     ]
 
 
