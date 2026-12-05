@@ -95,7 +95,9 @@ def test_load_metrics_use_a_twenty_percent_budget(monkeypatch: pytest.MonkeyPatc
     assert by_name["ttfe_p95_seconds"].status == "ok"  # 0.247 <= 1.2
     assert by_name["gap_p95_seconds"].status == "ok"  # 0.076 <= 0.12
     slow = {**LOAD, "gap_seconds": {"p95": 0.2}}
-    assert scorecard.load_metrics(slow)[2].status == "regressed"  # 0.2 > 0.12
+    assert {m.name: m for m in scorecard.load_metrics(slow)}[
+        "gap_p95_seconds"
+    ].status == "regressed"  # 0.2 > 0.12
     assert by_name["load_error_percent"].status == "ok"
 
 
@@ -208,3 +210,44 @@ def test_a_load_report_from_before_ttfd_reads_as_unmeasured_not_zero() -> None:
     old = {k: v for k, v in LOAD.items() if k != "ttfd_seconds"}
     by_name = {m.name: m for m in scorecard.load_metrics(old)}
     assert by_name["ttfd_p95_seconds"].status == "unmeasured"
+
+
+def test_every_axis_has_a_criterion_and_unmeasured_ones_block_the_m6_claim(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    metrics = [
+        *scorecard.axis_metrics(),
+        Metric("d1", "D1", 0, 0, "max", "x"),
+        Metric("d2", "D2", 0, 0, "max", "x"),
+        Metric("d3", "D3", 1, 1, "min", "x"),
+        Metric("d6", "D6", 0, 1, "max", "x"),
+        Metric("p2", "P2", 0, 1, "max", "x"),
+        Metric("p3", "P3", 1, 1, "min", "x"),
+    ]
+    document = scorecard.build(metrics, "sha", "t")
+    assert set(document["axes"]) == set(scorecard.AXES)
+    assert all(document["axes"][axis]["criteria"] for axis in scorecard.AXES)
+    claim = document["m6_pass_claim"]
+    assert claim["allowed"] is False
+    assert {"open_security_alerts", "consumer_decoder_job_green"} <= set(claim["blockers"])
+
+
+def test_m6_claim_is_blocked_when_an_axis_has_no_metric_and_open_only_when_all_ok() -> None:
+    partial = scorecard.build([Metric("d1", "D1", 0, 0, "max", "x")], "sha", "t")
+    assert "axis D2 has no criterion" in partial["m6_pass_claim"]["blockers"]
+    everything = [Metric(f"m_{axis}", axis, 1, 1, "min", "x") for axis in scorecard.AXES]
+    assert scorecard.build(everything, "sha", "t")["m6_pass_claim"] == {
+        "allowed": True,
+        "blockers": [],
+    }
+    everything[3] = Metric("m_D4", "D4", None, 1, "min", "x")
+    assert scorecard.build(everything, "sha", "t")["m6_pass_claim"]["allowed"] is False
+
+
+def test_a_failing_check_command_is_a_regression_not_a_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 1.0)
+    stale = {m.name: m for m in scorecard.axis_metrics()}["docs_numbers_stale"]
+    assert stale.status == "regressed"
