@@ -1,4 +1,5 @@
 # Reviewed application alert proposals, not an installed monitoring stack or SLA.
+# Burn-rate rules implement docs/reference/slo.md; alerts with an `slo` annotation name an SLO defined there.
 groups:
   - name: pequeverso-assistant-api
     interval: 30s
@@ -31,3 +32,49 @@ groups:
         annotations:
           summary: Pequeverso API observed HTTP5xx proportion exceeds the proposed threshold
           description: HTTP200 SSE run failures are separate recorded outcomes; calibrate this threshold against real traffic.
+  - name: pequeverso-assistant-api-slo
+    interval: 30s
+    rules:
+      # 1 while the API is scraped and not ready, or not scraped at all; 0 while scraped and ready.
+      - record: pequeverso:readiness_unavailable:bool
+        expr: 1 - (pequeverso_ready{job="pequeverso-assistant-api"} or up{job="pequeverso-assistant-api"} * 0)
+      - record: pequeverso:readiness_unavailable:ratio_5m
+        expr: avg_over_time(pequeverso:readiness_unavailable:bool[5m])
+      - record: pequeverso:readiness_unavailable:ratio_30m
+        expr: avg_over_time(pequeverso:readiness_unavailable:bool[30m])
+      - record: pequeverso:readiness_unavailable:ratio_1h
+        expr: avg_over_time(pequeverso:readiness_unavailable:bool[1h])
+      - record: pequeverso:readiness_unavailable:ratio_6h
+        expr: avg_over_time(pequeverso:readiness_unavailable:bool[6h])
+      - alert: PequeversoApiAvailabilityBurnFast
+        expr: pequeverso:readiness_unavailable:ratio_1h > (14.4 * 0.005) and pequeverso:readiness_unavailable:ratio_5m > (14.4 * 0.005)
+        labels: {severity: critical, slo: SLO-AVAIL}
+        annotations:
+          summary: Availability error budget burning at more than 14.4x (about 2 percent of 30 days in 1 hour)
+          description: SLO-AVAIL in docs/reference/slo.md; 99.5 percent target, a proposal measured on fixtures only until the VPS exists.
+      - alert: PequeversoApiAvailabilityBurnSlow
+        expr: pequeverso:readiness_unavailable:ratio_6h > (6 * 0.005) and pequeverso:readiness_unavailable:ratio_30m > (6 * 0.005)
+        labels: {severity: warning, slo: SLO-AVAIL}
+        annotations:
+          summary: Availability error budget burning at more than 6x (about 5 percent of 30 days in 6 hours)
+          description: SLO-AVAIL in docs/reference/slo.md; 99.5 percent target, a proposal measured on fixtures only until the VPS exists.
+      - record: pequeverso:http_5xx:ratio_5m
+        expr: sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api",status_class="5xx"}[5m])) / sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api"}[5m]))
+      - record: pequeverso:http_5xx:ratio_30m
+        expr: sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api",status_class="5xx"}[30m])) / sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api"}[30m]))
+      - record: pequeverso:http_5xx:ratio_1h
+        expr: sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api",status_class="5xx"}[1h])) / sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api"}[1h]))
+      - record: pequeverso:http_5xx:ratio_6h
+        expr: sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api",status_class="5xx"}[6h])) / sum(rate(pequeverso_http_requests_total{job="pequeverso-assistant-api"}[6h]))
+      - alert: PequeversoApiErrorBudgetBurnFast
+        expr: pequeverso:http_5xx:ratio_1h > (14.4 * 0.005) and pequeverso:http_5xx:ratio_5m > (14.4 * 0.005)
+        labels: {severity: critical, slo: SLO-ERRORS}
+        annotations:
+          summary: HTTP 5xx error budget burning at more than 14.4x
+          description: SLO-ERRORS in docs/reference/slo.md; HTTP 200 SSE run failures are not counted here.
+      - alert: PequeversoApiErrorBudgetBurnSlow
+        expr: pequeverso:http_5xx:ratio_6h > (6 * 0.005) and pequeverso:http_5xx:ratio_30m > (6 * 0.005)
+        labels: {severity: warning, slo: SLO-ERRORS}
+        annotations:
+          summary: HTTP 5xx error budget burning at more than 6x
+          description: SLO-ERRORS in docs/reference/slo.md; HTTP 200 SSE run failures are not counted here.

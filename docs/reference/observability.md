@@ -67,7 +67,8 @@ References: [manual Python instrumentation](https://opentelemetry.io/docs/langua
 [Prometheus registries](https://prometheus.github.io/client_python/registry/).
 
 `deploy/monitoring/` contains transfer examples, not a running monitoring stack: authenticated
-private scrape configuration, four proposed alerts and an eight-panel Grafana dashboard.
+private scrape configuration, proposed alerts (four symptom alerts and four burn-rate alerts
+defined by [service level objectives](slo.md)) and an eight-panel Grafana dashboard.
 Replace targets and secret mount paths in vps-ops. For file provisioning replace the dashboard's
 `${DS_PROMETHEUS}` variable with the approved datasource UID; the input placeholder supports UI
 import. Missing series remain missing. Scrape/readiness/HTTP5xx panels do not certify model
