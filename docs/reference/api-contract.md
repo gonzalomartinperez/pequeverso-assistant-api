@@ -185,7 +185,21 @@ Before streaming starts, reusing a key with a different body returns `409 Confli
 
 Send an allowlisted `Origin`, the session cookie and its `X-CSRF-Token`. Use the
 `X-Run-ID` from the message response as `run_id`. The route returns `202 Accepted` with
-an empty body. A missing or invalid CSRF token on a valid session returns `403 Forbidden`.
+an empty body (the spec declares `202` without a media type). A run that is not active in this
+session, already finished or not yours returns `404 Not Found` with the shared `ErrorOut` model and
+code `run_not_found`. A missing or invalid CSRF token on a valid session returns `403 Forbidden`.
+
+<!-- example: POST /api/v1/runs/{run_id}/cancel response 404 -->
+```json
+{
+  "error": {
+    "code": "run_not_found",
+    "message": "No active run with this id in this session.",
+    "retryable": false,
+    "request_id": "req_EXAMPLE"
+  }
+}
+```
 
 <!-- example: POST /api/v1/runs/{run_id}/cancel response 403 -->
 ```json

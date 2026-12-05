@@ -506,12 +506,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "description": "Cancellation was requested; the body is empty."
           },
           "401": {
             "content": {
@@ -572,6 +567,16 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "404": {
+            "description": "`run_not_found`: no active run with this id in this session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
           }
         }
       }

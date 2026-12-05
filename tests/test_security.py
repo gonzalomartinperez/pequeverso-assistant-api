@@ -358,3 +358,15 @@ def test_analytics_log_templates_keep_metrics_without_raw_payload_or_identity(
             {"ts", "level", "logger", "operation", "method", "status", "duration_ms"}
             | ({"route"} if route == template else set())
         )
+
+
+@pytest.mark.parametrize("secret", ["a;b", "a b", "a\r\nSet-Cookie: x=1", "é", "", "a" * 129])
+def test_set_cookie_rejects_values_outside_the_issued_alphabet(secret: str) -> None:
+    from fastapi import Response
+
+    from app.domain.errors import RejectedError
+    from app.presentation.http import CookiePolicy, _set_cookie
+
+    policy = CookiePolicy(name="sid", secure=False, samesite="lax", max_age_seconds=60)
+    with pytest.raises(RejectedError):
+        _set_cookie(Response(), policy, secret)

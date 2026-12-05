@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from app.application.sessions import SessionService
 
 _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+_COOKIE_SECRET = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _UNAVAILABLE = {
     FailureCode.ASSISTANT_DISABLED,
     FailureCode.CATALOG_UNAVAILABLE,
@@ -141,6 +142,11 @@ def client_key(request: Request, settings: HttpSettings) -> str:
 
 
 def _set_cookie(response: Response, policy: CookiePolicy, secret: str) -> None:
+    """Set the session cookie, accepting only the URL-safe token alphabet the server issues."""
+    if _COOKIE_SECRET.fullmatch(secret) is None:
+        # The value is a server-issued ``token_urlsafe`` secret or the caller's own validated
+        # cookie echoed back; anything else must never reach a Set-Cookie header.
+        raise RejectedError(FailureCode.SESSION_EXPIRED)
     response.set_cookie(
         policy.name,
         secret,
@@ -339,7 +345,19 @@ async def post_message(
     return response
 
 
-@router.post("/runs/{run_id}/cancel", status_code=202, summary="Cancel the caller's active run")
+@router.post(
+    "/runs/{run_id}/cancel",
+    status_code=202,
+    response_class=Response,
+    summary="Cancel the caller's active run",
+    responses={
+        202: {"description": "Cancellation was requested; the body is empty."},
+        404: {
+            "model": ErrorOut,
+            "description": "`run_not_found`: no active run with this id in this session.",
+        },
+    },
+)
 async def cancel_run(run_id: str, session: SessionDep, s: ServicesDep) -> Response:
     """Request cancellation of an active run owned by the caller."""
     s.chat.cancel(session, run_id)
