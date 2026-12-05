@@ -411,6 +411,52 @@ timeout | catalog_unavailable | busy`.
 with the store's own support route (`https://pequeverso.com/soporte/`). The storefront works
 without the assistant; nothing in the purchase flow depends on it.
 
+### Error catalogue
+
+Every code below has a body in [`contracts/examples/errors.json`](../../contracts/examples/errors.json)
+(`{"error": {code, message, retryable, request_id}}`); `tests/test_contract_documentation.py` keeps
+this table equal to the code. `Retry-After` is in seconds.
+
+| `code` | Status | Retryable | `Retry-After` | When | What the client does |
+|---|---|---|---|---|---|
+| `invalid_request` | 422 | no | | Malformed body, wrong content type, missing or malformed `Idempotency-Key`, body over the limit | Fix the request; never retry unchanged |
+| `origin_denied` | 403 | no | | `Origin` not in the allow-list | Configuration problem; show the support route |
+| `csrf_failed` | 403 | no | | Missing or wrong `X-CSRF-Token` | Reopen the session, then retry once |
+| `session_expired` | 401 | no | | No live session cookie | `POST /session`, then retry |
+| `rate_limited` | 429 | no | 600 | Per-session, per-client or session-creation limit | Wait; show a calm message |
+| `busy` | 503 | yes | 5 | Concurrent-run cap reached | Retry later with a new key |
+| `run_in_progress` | 409 | no | | A run is already active for the session, or the same key is still running | Wait for the first run |
+| `idempotency_conflict` | 409 | no | | Key reused with a different body, or after a failed or cancelled run | Retry once with a new key |
+| `run_not_found` | 404 | no | | `cancel` for a run that is not active or not yours | Nothing to cancel |
+| `budget_exhausted` | 503 | no | 3600 | Spend limit reached | Show the support route; the store works without the assistant |
+| `assistant_disabled` | 503 | no | | Disabled by configuration | Hide the assistant |
+| `catalog_unavailable` | 503 | yes | | No active catalog | Retry later |
+| `provider_unavailable` | 503 | yes | | Model provider unreachable | Retry later |
+| `generation_failed` | 502 | yes | | The model produced no usable answer | Retry with a new key |
+| `timeout` | 504 | yes | | Run deadline passed | Retry with a new key |
+| `dependency_unavailable` | 503 | yes | | Storage or another dependency failed | Retry later |
+
+### Event catalogue
+
+Each stream event has a runnable transcript under `contracts/examples/`.
+
+| Event | Terminal | Example |
+|---|---|---|
+| `run.started` | no | [`stream.recommendation.sse`](../../contracts/examples/stream.recommendation.sse) |
+| `run.progress` (1.7, opt-in) | no | [`stream.progress.sse`](../../contracts/examples/stream.progress.sse) |
+| `message.delta` | no | [`stream.recommendation.sse`](../../contracts/examples/stream.recommendation.sse) |
+| `message.completed` | no | [`stream.recommendation.sse`](../../contracts/examples/stream.recommendation.sse); with `blocks`: [`stream.blocks.sse`](../../contracts/examples/stream.blocks.sse) |
+| `run.completed` | yes | [`stream.recommendation.sse`](../../contracts/examples/stream.recommendation.sse) |
+| `run.failed` | yes | [`stream.failed.sse`](../../contracts/examples/stream.failed.sse) |
+| `run.cancelled` | yes | [`stream.cancelled.sse`](../../contracts/examples/stream.cancelled.sse) |
+
+Special answers: replaced ([`stream.answer-replaced.sse`](../../contracts/examples/stream.answer-replaced.sse)),
+unverified price ([`stream.price-unverified.sse`](../../contracts/examples/stream.price-unverified.sse)),
+payment data refused ([`stream.payment-data-refused.sse`](../../contracts/examples/stream.payment-data-refused.sse)),
+unsupported language ([`stream.language-unsupported.sse`](../../contracts/examples/stream.language-unsupported.sse)),
+affiliate product ([`stream.affiliate.sse`](../../contracts/examples/stream.affiliate.sse)) and
+unknown policy ([`stream.unknown-policy.sse`](../../contracts/examples/stream.unknown-policy.sse)).
+
 ## Private operations
 
 The [private OpenAPI document](../../contracts/openapi.internal.json) covers container probes
