@@ -59,14 +59,9 @@ class UnknownEvent(BaseModel):
     sequence: int
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="unenforced internal precondition (low risk): streaming.encode renders any pydantic model; "
-    "only StreamEvent members reach it on the wire path (_wire)",
-)
 @given(kind=st.text(alphabet="abc", min_size=1, max_size=20))
 @example(kind="unknown")
 def test_sse_renderer_rejects_unknown_events(kind):
-    """Row 6: the renderer should reject events outside the closed wire set."""
+    """Row 6: the renderer rejects events outside the closed wire set."""
     with pytest.raises((TypeError, ValueError)):
         encode(UnknownEvent(type=kind, sequence=0))

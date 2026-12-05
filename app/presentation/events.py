@@ -111,4 +111,13 @@ StreamEvent = Annotated[
     | RunCancelledEvent,
     Field(discriminator="type"),
 ]
+WIRE_EVENT_TYPES = (
+    RunStartedEvent,
+    RunProgressEvent,
+    MessageDeltaEvent,
+    MessageCompletedEvent,
+    RunCompletedEvent,
+    RunFailedEvent,
+    RunCancelledEvent,
+)
 TERMINAL_TYPES = frozenset({"run.completed", "run.failed", "run.cancelled"})
