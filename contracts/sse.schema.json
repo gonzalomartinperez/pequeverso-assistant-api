@@ -602,6 +602,73 @@
       "title": "RunFailedEvent",
       "type": "object"
     },
+    "RunProgressEvent": {
+      "additionalProperties": false,
+      "description": "Announce a coarse phase of the run (since 1.7; opt-in with `X-Assistant-Progress: 1`).\n\nThe phase is a closed id, never derived from visitor text; the client owns the wording and may\nshow nothing. Phases only move forward and some may be skipped. This server uses\n`understanding`, `reading`, `writing` and `verifying`; the contract also reserves\n`retrieving` and `checking_web` for other deployments.",
+      "properties": {
+        "schema_version": {
+          "const": "1",
+          "default": "1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "0-based, strictly increasing within a run.",
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "run.progress",
+          "default": "run.progress",
+          "title": "Type",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "understanding",
+            "retrieving",
+            "checking_web",
+            "reading",
+            "writing",
+            "verifying"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "sources_found": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Count of sources found so far; omitted when unknown.",
+          "title": "Sources Found"
+        }
+      },
+      "required": [
+        "run_id",
+        "sequence",
+        "timestamp",
+        "phase"
+      ],
+      "title": "RunProgressEvent",
+      "type": "object"
+    },
     "RunStartedEvent": {
       "additionalProperties": false,
       "description": "Announce the start of a run and include the stored question when available.",
@@ -687,6 +754,7 @@
       "run.cancelled": "#/$defs/RunCancelledEvent",
       "run.completed": "#/$defs/RunCompletedEvent",
       "run.failed": "#/$defs/RunFailedEvent",
+      "run.progress": "#/$defs/RunProgressEvent",
       "run.started": "#/$defs/RunStartedEvent"
     },
     "propertyName": "type"
@@ -694,6 +762,9 @@
   "oneOf": [
     {
       "$ref": "#/$defs/RunStartedEvent"
+    },
+    {
+      "$ref": "#/$defs/RunProgressEvent"
     },
     {
       "$ref": "#/$defs/MessageDeltaEvent"

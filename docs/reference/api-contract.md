@@ -35,6 +35,15 @@ Revision **1.7** (assistant v2, additive; every feature is off until its server 
   when verified. An unknown block `type` renders nothing. Example:
   `contracts/examples/stream.blocks.sse`; per-block examples in `contracts/examples/blocks/`.
 
+- `run.progress` events, only when the request sends `X-Assistant-Progress: 1` and
+  `capabilities.progress` is true. Payload: `phase` (`understanding`, `reading`, `writing`,
+  `verifying`; `retrieving` and `checking_web` are reserved). Phases move forward only and may be
+  skipped (`writing` is skipped when nothing can be shown before final validation). The phase is a
+  closed id, never derived from visitor text; the client owns the wording and may show nothing. The
+  event takes a normal sequence number and is not terminal. Announce only the completed answer in
+  a live region, never the phases. Schema: `contracts/run-progress.schema.json`; example:
+  `contracts/examples/stream.progress.sse`.
+
 Pinned artifacts: `contracts/openapi.json`, `contracts/blocks.schema.json`, `contracts/openapi.internal.json`,
 `contracts/sse.schema.json`, `contracts/examples/*`,
 hashed in `contracts/manifest.json` (`contract_version: "1"`). They are generated from the code
@@ -319,6 +328,7 @@ arrive every 15 s of silence and carry no sequence. The response header `X-Run-I
 
 ```text
 run.started        {user_message: Message | null}
+run.progress*      {phase}                        opt-in (1.7), see Revision 1.7
 message.delta*     {text}                         provisional; append to a draft
 message.completed  {message: Message}             authoritative; REPLACE the draft with message.content
 run.completed                                     terminal

@@ -49,6 +49,7 @@ from app.presentation.events import (
     RunCancelledEvent,
     RunCompletedEvent,
     RunFailedEvent,
+    RunProgressEvent,
     RunStartedEvent,
     StreamEvent,
 )
@@ -63,6 +64,7 @@ from app.presentation.schemas import (
     MessageOut,
     SessionOut,
 )
+from app.presentation.streaming import encode
 from app.presentation.telemetry import OpsTelemetryOut
 from contracts.product_analytics import artifacts as product_analytics_artifacts
 
@@ -104,9 +106,7 @@ def _user(content: str, notices: tuple[Notice, ...] = ()) -> Message:
 
 
 def _sse(events: list[Any]) -> bytes:
-    return "".join(
-        f"id: {e.sequence}\nevent: {e.type}\ndata: {e.model_dump_json()}\n\n" for e in events
-    ).encode()
+    return b"".join(encode(e) for e in events)
 
 
 def _transcript(
@@ -114,6 +114,7 @@ def _transcript(
     answer: Message,
     chunks: int = 3,
     blocks: list[dict[str, Any]] | None = None,
+    progress: bool = False,
 ) -> list[Any]:
     base = {"run_id": RUN, "timestamp": NOW}
     events: list[Any] = [
@@ -121,11 +122,19 @@ def _transcript(
     ]
     size = max(1, len(answer.content) // chunks + 1)
     for start in range(0, len(answer.content), size):
+        if progress and start == 0:
+            first = len(events)
+            events.extend(
+                RunProgressEvent(**base, sequence=first + i, phase=phase)
+                for i, phase in enumerate(("understanding", "reading", "writing"))
+            )
         events.append(
             MessageDeltaEvent(
                 **base, sequence=len(events), text=answer.content[start : start + size]
             )
         )
+    if progress:
+        events.append(RunProgressEvent(**base, sequence=len(events), phase="verifying"))
     events.append(
         MessageCompletedEvent(**base, sequence=len(events), message=MessageOut.of(answer, blocks))
     )
@@ -285,7 +294,7 @@ def build() -> dict[str, bytes]:
         limits=LimitsOut(max_message_chars=600, messages_per_day=30),
         starters=list(starters(active.catalog, Language.ES)),
         capabilities=CapabilitiesOut(
-            blocks=True, progress=False, memory=False, feedback=False, web=False
+            blocks=True, progress=True, memory=False, feedback=False, web=False
         ),
     )
 
@@ -320,6 +329,13 @@ def build() -> dict[str, bytes]:
                         blocks_v2=True,
                     )
                 ),
+            )
+        ),
+        "examples/stream.progress.sse": _sse(
+            _transcript(
+                _user("Mi hija tiene 4 años y recién empieza con las letras, ¿qué me recomiendas?"),
+                recommendation,
+                progress=True,
             )
         ),
         "examples/stream.affiliate.sse": _sse(
@@ -412,12 +428,13 @@ def build() -> dict[str, bytes]:
 
 
 def _hand_maintained() -> dict[str, bytes]:
-    """Publish the hand-written blocks schema and examples; tests validate them against the code."""
-    names = ["blocks.schema.json"]
-    names += [
-        f"examples/blocks/{p.name}"
-        for p in sorted((SOURCES / "examples" / "blocks").glob("*.json"))
-    ]
+    """Publish the hand-written blocks and run.progress schemas and examples; tests validate them against the code."""
+    names = ["blocks.schema.json", "run-progress.schema.json"]
+    for folder in ("blocks", "run-progress"):
+        names += [
+            f"examples/{folder}/{p.name}"
+            for p in sorted((SOURCES / "examples" / folder).glob("*.json"))
+        ]
     return {name: (SOURCES / name).read_bytes() for name in names}
 
 

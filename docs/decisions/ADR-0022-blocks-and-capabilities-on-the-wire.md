@@ -31,8 +31,16 @@ control that does nothing.
 - Flags come from settings (`FLAG_*`) through `StaticFlags`; a DB-backed adapter can replace it later
   without touching callers.
 
+- `run.progress` is a new SSE event (`RunProgressEvent`), emitted by the run itself at fixed points
+  and mapped to the wire only when the request sends `X-Assistant-Progress: 1` and
+  `FLAG_PROGRESS_EVENTS` is on; otherwise it is dropped before it takes a sequence number, so
+  streams without the opt-in are byte-identical to 1.6. `contracts/run-progress.schema.json` is
+  published like the blocks schema.
+
 ## Confirmation
 
+- `tests/test_progress_wire.py`: phase order, no visitor text, dropped without both opt-ins with
+  contiguous sequences, published example.
 - `tests/test_blocks_wire.py`: opt-in matrix (flag and header), schema validation of built blocks,
   capabilities, CORS allow-list for the new request headers.
 - `tests/test_draft_contract_schemas.py`: valid and invalid examples against the schema.

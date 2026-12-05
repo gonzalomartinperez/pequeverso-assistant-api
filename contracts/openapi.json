@@ -358,6 +358,24 @@
             "description": "Send `1` to receive typed `blocks` on `message.completed` (since 1.7). Ignored unless `capabilities.blocks` is true."
           },
           {
+            "name": "x-assistant-progress",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Send `1` to receive `run.progress` events (since 1.7). Ignored unless `capabilities.progress` is true.",
+              "title": "X-Assistant-Progress"
+            },
+            "description": "Send `1` to receive `run.progress` events (since 1.7). Ignored unless `capabilities.progress` is true."
+          },
+          {
             "name": "x-csrf-token",
             "in": "header",
             "required": false,

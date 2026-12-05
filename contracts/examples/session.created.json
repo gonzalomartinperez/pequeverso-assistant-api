@@ -20,7 +20,7 @@
   ],
   "capabilities": {
     "blocks": true,
-    "progress": false,
+    "progress": true,
     "memory": false,
     "feedback": false,
     "web": false
