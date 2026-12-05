@@ -76,9 +76,9 @@ STREAM_FAILURES = frozenset(
 
 def encode(event: StreamEvent) -> bytes:
     """Encode a wire event as an SSE frame with an ID, type, and JSON data."""
-    return (
-        f"id: {event.sequence}\nevent: {event.type}\ndata: {event.model_dump_json()}\n\n".encode()
-    )
+    # `sources_found` is omitted, not null, when unknown; other events keep their explicit nulls.
+    data = event.model_dump_json(exclude_none=event.type == "run.progress")
+    return f"id: {event.sequence}\nevent: {event.type}\ndata: {data}\n\n".encode()
 
 
 type BlocksFor = Callable[[Message], Sequence[dict[str, Any]] | None]

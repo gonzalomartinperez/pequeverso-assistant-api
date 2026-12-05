@@ -69,8 +69,19 @@ def test_published_progress_example_matches_the_schema() -> None:
         encoding="utf-8"
     )
     events = parse_sse(text)
+    assert [e["sequence"] for e in events] == list(range(len(events)))
     phases = [e["phase"] for e in events if e["type"] == "run.progress"]
     assert phases == ["understanding", "reading", "writing", "verifying"]
     for event in events:
         if event["type"] == "run.progress":
             _validator("run-progress").validate(event)
+
+
+def test_static_runs_stream_no_progress_even_when_opted_in(tmp_path: Path) -> None:
+    with client(tmp_path, ScriptedProvider(output=GOOD), flag_progress_events=True) as c:
+        headers = mutation_headers(open_session(c)) | {"X-Assistant-Progress": "1"}
+        body = {"content": "Mi tarjeta es 4111 1111 1111 1111"}
+        with c.stream("POST", "/api/v1/messages", headers=headers, json=body) as response:
+            events = parse_sse("".join(response.iter_text()))
+    assert [e["type"] for e in events] == ["run.started", "message.completed", "run.completed"]
+    assert [e["sequence"] for e in events] == [0, 1, 2]

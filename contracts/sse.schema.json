@@ -636,12 +636,28 @@
         "phase": {
           "enum": [
             "understanding",
+            "retrieving",
+            "checking_web",
             "reading",
             "writing",
             "verifying"
           ],
           "title": "Phase",
           "type": "string"
+        },
+        "sources_found": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Count of sources found so far; omitted when unknown.",
+          "title": "Sources Found"
         }
       },
       "required": [

@@ -33,7 +33,7 @@
     "examples/stream.language-unsupported.sse": "1c41b40cbfeda731dc93f66875060bd6fc3e8e8d8879c43e0ea7cad13cfa4dd2",
     "examples/stream.payment-data-refused.sse": "1a70914440fcd925da7cccd32fd8763f731310dd5a74d6ee30441e1efdbc3866",
     "examples/stream.price-unverified.sse": "73cf52e6182cb888245b6d3f5bb7c195e09cf5a0a34ef6fe4a2a21da6c71cd71",
-    "examples/stream.progress.sse": "86ce172e69af7a40f8c3b01a550d1033574d04252ba127070dff3cbdb01fb557",
+    "examples/stream.progress.sse": "2efc17150640109e9fc52cd5abdab17eb19b26d0700f6008c7aedcef9506af22",
     "examples/stream.recommendation.sse": "1f6ffa97945f29cbe21c09f883c9ada50fa0e72907cc1f801f96f2c1bf09cbc8",
     "examples/stream.unknown-policy.sse": "48714ab31eb92951c05b365ca6e518279c5624aeb53507cea178ac6b9763a1c5",
     "openapi.internal.json": "12300e5b67dca927d9a36ac81d3d6abc97f310f5952502d42ecd679b351e2839",
@@ -44,6 +44,6 @@
     "product-analytics.source.json": "1fe60b9d9af399bb5ad343d1c4167cb3ce6e25e38a24a62d04cb69c586f32560",
     "run-progress.schema.json": "17e8ccbaa2caf8d24f494834516433f866e378c23f88b292964d0750022b5514",
     "site-experience-pequeverso-v1.schema.json": "def87634702fec19fadb4a07c4bfad4bfea4176d25516982cca8f6b8b5e8aa1b",
-    "sse.schema.json": "4b00d9244ec8425ee1b6d38814811d126789d26fb65f954e850867076f9ad50c"
+    "sse.schema.json": "6b82949dd4d9eaad4b36c848be3bd8b9939444d733bdffe24dec91a5677540ab"
   }
 }

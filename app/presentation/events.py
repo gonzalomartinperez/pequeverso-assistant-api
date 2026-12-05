@@ -32,7 +32,9 @@ class RunStartedEvent(_Event):
     )
 
 
-ProgressPhase = Literal["understanding", "reading", "writing", "verifying"]
+ProgressPhase = Literal[
+    "understanding", "retrieving", "checking_web", "reading", "writing", "verifying"
+]
 
 
 class RunProgressEvent(_Event):
@@ -46,6 +48,9 @@ class RunProgressEvent(_Event):
 
     type: Literal["run.progress"] = "run.progress"
     phase: ProgressPhase
+    sources_found: int | None = Field(
+        default=None, ge=0, description="Count of sources found so far; omitted when unknown."
+    )
 
 
 class MessageDeltaEvent(_Event):

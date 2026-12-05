@@ -64,6 +64,7 @@ from app.presentation.schemas import (
     MessageOut,
     SessionOut,
 )
+from app.presentation.streaming import encode
 from app.presentation.telemetry import OpsTelemetryOut
 from contracts.product_analytics import artifacts as product_analytics_artifacts
 
@@ -105,9 +106,7 @@ def _user(content: str, notices: tuple[Notice, ...] = ()) -> Message:
 
 
 def _sse(events: list[Any]) -> bytes:
-    return "".join(
-        f"id: {e.sequence}\nevent: {e.type}\ndata: {e.model_dump_json()}\n\n" for e in events
-    ).encode()
+    return b"".join(encode(e) for e in events)
 
 
 def _transcript(
@@ -124,8 +123,9 @@ def _transcript(
     size = max(1, len(answer.content) // chunks + 1)
     for start in range(0, len(answer.content), size):
         if progress and start == 0:
+            first = len(events)
             events.extend(
-                RunProgressEvent(**base, sequence=len(events) + i, phase=phase)
+                RunProgressEvent(**base, sequence=first + i, phase=phase)
                 for i, phase in enumerate(("understanding", "reading", "writing"))
             )
         events.append(

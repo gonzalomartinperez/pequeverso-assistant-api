@@ -6,13 +6,13 @@ id: 1
 event: run.progress
 data: {"schema_version":"1","run_id":"run_EXAMPLE0000001","sequence":1,"timestamp":"2026-09-28T15:00:00Z","type":"run.progress","phase":"understanding"}
 
+id: 2
+event: run.progress
+data: {"schema_version":"1","run_id":"run_EXAMPLE0000001","sequence":2,"timestamp":"2026-09-28T15:00:00Z","type":"run.progress","phase":"reading"}
+
 id: 3
 event: run.progress
-data: {"schema_version":"1","run_id":"run_EXAMPLE0000001","sequence":3,"timestamp":"2026-09-28T15:00:00Z","type":"run.progress","phase":"reading"}
-
-id: 5
-event: run.progress
-data: {"schema_version":"1","run_id":"run_EXAMPLE0000001","sequence":5,"timestamp":"2026-09-28T15:00:00Z","type":"run.progress","phase":"writing"}
+data: {"schema_version":"1","run_id":"run_EXAMPLE0000001","sequence":3,"timestamp":"2026-09-28T15:00:00Z","type":"run.progress","phase":"writing"}
 
 id: 4
 event: message.delta

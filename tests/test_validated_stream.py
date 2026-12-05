@@ -10,6 +10,7 @@ import pytest
 
 from app.ai.provider import ModelChunk, ModelRequest, TextChunk, UsageChunk
 from app.application.answers import REPLACEMENT_ANSWER
+from app.application.chat import RunProgress
 from app.domain.budget import Usage
 from app.domain.web_evidence import SOURCES, HelpTopic, WebEvidence
 from tests.support import (
@@ -28,6 +29,13 @@ from tests.support import (
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
     from pathlib import Path
+
+
+async def _next(stream: AsyncGenerator) -> object:
+    """Next run event, skipping the content-free progress phases these lifecycle tests ignore."""
+    while isinstance(event := await anext(stream), RunProgress):
+        pass
+    return event
 
 
 @pytest.mark.parametrize(
@@ -214,8 +222,8 @@ def test_disconnect_exactly_at_validated_final_tail_preserves_spend_not_partial_
                 session, "¿Cómo se imprime?", None, "tail-close-001", "fixture-client"
             )
             stream = run.events()
-            assert isinstance(await anext(stream), RunStarted)
-            delta = await anext(stream)
+            assert isinstance(await _next(stream), RunStarted)
+            delta = await _next(stream)
             assert isinstance(delta, AnswerDelta) and delta.text == "Puedes imprimir una hoja."
             await stream.aclose()
             await run.aclose()
@@ -252,12 +260,12 @@ def test_cancel_after_final_tail_preserves_known_usage_and_never_commits_answer(
                 session, "¿Cómo se imprime?", None, "tail-cancel-001", "fixture-client"
             )
             stream = run.events()
-            assert isinstance(await anext(stream), RunStarted)
-            assert isinstance(await anext(stream), AnswerDelta)
+            assert isinstance(await _next(stream), RunStarted)
+            assert isinstance(await _next(stream), AnswerDelta)
             assert services.chat.registry.cancel(run.id, session.id)
-            assert isinstance(await anext(stream), RunCancelled)
+            assert isinstance(await _next(stream), RunCancelled)
             with pytest.raises(StopAsyncIteration):
-                await anext(stream)
+                await _next(stream)
             await stream.aclose()
             await run.aclose()
             assert not len(services.chat.registry)
@@ -329,10 +337,10 @@ def test_deadline_after_final_tail_preserves_known_usage_without_persisting_answ
                 session, "¿Cómo se imprime?", None, "tail-timeout-001", "fixture-client"
             )
             stream = run.events()
-            await anext(stream)
-            assert isinstance(await anext(stream), AnswerDelta)
+            await _next(stream)
+            assert isinstance(await _next(stream), AnswerDelta)
             ticks["now"] = 102.0
-            failed = await anext(stream)
+            failed = await _next(stream)
             assert isinstance(failed, RunFailed) and failed.code.value == "timeout"
             await stream.aclose()
             await run.aclose()
@@ -381,8 +389,8 @@ def test_stop_during_known_usage_settlement_stops_before_final_tail(tmp_path, mo
                 session, "¿Cómo se imprime?", None, "pre-tail-cancel", "fixture-client"
             )
             stream = run.events()
-            await anext(stream)
-            terminal = await anext(stream)
+            await _next(stream)
+            terminal = await _next(stream)
             if stop == "cancel":
                 assert isinstance(terminal, RunCancelled)
             else:

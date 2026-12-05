@@ -224,10 +224,11 @@ class _ModelRun(Run):
                     continue
                 # Usage is already known: a disconnect at the validated tail must not lose it.
                 await self._settle(event.usage)
+                # Announce before the check: a cancel that lands while suspended here still wins.
+                yield RunProgress("verifying")
                 if await self._cancelled_or_late(deadline):
                     yield RunCancelled()
                     return
-                yield RunProgress("verifying")
                 final = self._finalize(event)
                 if delta := self._tracked(self._prefix.finish(final)):
                     yield AnswerDelta(delta)
