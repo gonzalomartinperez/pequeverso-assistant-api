@@ -175,7 +175,7 @@ def golden_metrics(report: dict[str, Any] | None) -> list[Metric]:
 
 # Absolute harness limits (tests/load/sse_load.py), the ceiling until ratchets/perf.json records a
 # measured baseline (then the baseline plus a 20% budget, never above these limits).
-LOAD_LIMITS = {"ttfe_p95_seconds": 1.5, "gap_p95_seconds": 0.5}
+LOAD_LIMITS = {"ttfe_p95_seconds": 1.5, "ttfd_p95_seconds": 2.0, "gap_p95_seconds": 0.5}
 
 
 def load_metrics(report: dict[str, Any] | None) -> list[Metric]:
@@ -186,6 +186,8 @@ def load_metrics(report: dict[str, Any] | None) -> list[Metric]:
     if report is not None:
         values = {
             "ttfe_p95_seconds": report["ttfe_seconds"]["p95"],
+            # Reports from before PVA-M5.1 carry no first-delta distribution: unmeasured, not zero.
+            "ttfd_p95_seconds": report.get("ttfd_seconds", {}).get("p95"),
             "gap_p95_seconds": report["gap_seconds"]["p95"],
         }
         error = 100.0 * float(report["error_rate"])
@@ -286,7 +288,13 @@ Collector = Callable[[], list[Metric]]
 GROUPS = {
     "coverage": ("static_branch_coverage_percent",),
     "golden": ("golden_items", "golden_pass_percent", "golden_unused_cassettes"),
-    "load": ("ttfe_p95_seconds", "gap_p95_seconds", "load_error_percent", "load_checks_failed"),
+    "load": (
+        "ttfe_p95_seconds",
+        "ttfd_p95_seconds",
+        "gap_p95_seconds",
+        "load_error_percent",
+        "load_checks_failed",
+    ),
     "static": (
         "ruff_legacy_findings",
         "functions_above_complexity_10",

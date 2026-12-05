@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 GOLDEN_OK = {"overall": {"items": 60, "passed": 60}}
 LOAD = {  # a 2026-11-14 nightly measurement
     "ttfe_seconds": {"p95": 0.247},
+    "ttfd_seconds": {"p95": 0.3},
     "gap_seconds": {"p95": 0.076},
     "error_rate": 0.0,
 }
@@ -94,7 +95,7 @@ def test_load_metrics_use_a_twenty_percent_budget(monkeypatch: pytest.MonkeyPatc
     assert by_name["ttfe_p95_seconds"].status == "ok"  # 0.247 <= 1.2
     assert by_name["gap_p95_seconds"].status == "ok"  # 0.076 <= 0.12
     slow = {**LOAD, "gap_seconds": {"p95": 0.2}}
-    assert scorecard.load_metrics(slow)[1].status == "regressed"  # 0.2 > 0.12
+    assert scorecard.load_metrics(slow)[2].status == "regressed"  # 0.2 > 0.12
     assert by_name["load_error_percent"].status == "ok"
 
 
@@ -173,8 +174,13 @@ def test_load_fails_on_a_harness_check_or_no_completed_run() -> None:
     by_name = {m.name: m for m in scorecard.load_metrics(failing)}
     assert by_name["load_checks_failed"].status == "regressed"
     assert by_name["ttfe_p95_seconds"].baseline <= scorecard.LOAD_LIMITS["ttfe_p95_seconds"]
-    dead = {**LOAD, "ttfe_seconds": {"p95": None}, "gap_seconds": {"p95": None}}
-    assert {m.status for m in scorecard.load_metrics(dead)[:2]} == {"unmeasured"}
+    dead = {
+        **LOAD,
+        "ttfe_seconds": {"p95": None},
+        "ttfd_seconds": {"p95": None},
+        "gap_seconds": {"p95": None},
+    }
+    assert {m.status for m in scorecard.load_metrics(dead)[:3]} == {"unmeasured"}
 
 
 def test_import_contracts_are_parsed_from_lint_imports(monkeypatch: pytest.MonkeyPatch) -> None:

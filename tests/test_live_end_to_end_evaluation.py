@@ -396,4 +396,6 @@ def test_first_visible_content_measures_final_only_without_reinterpreting_delta_
         result = evaluate_end_to_end.ask(http, "dummy-csrf", "¿Qué incluye?", "es", "dummy-key")
     assert result["first_content_seconds"] == (2.0 if stream_delta else None)
     assert result["first_visible_content_seconds"] == 2.0
+    assert result["streaming_ux"]["first_visible_seconds"] == 2.0
+    assert result["streaming_ux"]["max_gap_seconds"] is not None
     assert result["duration_seconds"] == 5.0
