@@ -22,7 +22,10 @@ FROM_DIGEST = re.compile(r"^FROM\s+(?:--\S+\s+)*(\S+@sha256:[0-9a-f]{64})", re.M
 
 
 def _blob(layout: tarfile.TarFile, name: str) -> bytes:
-    member = layout.extractfile(name)
+    try:
+        member = layout.extractfile(name)
+    except KeyError:
+        member = None
     if member is None:
         raise ValueError(f"missing {name} in the OCI archive")
     return member.read()
@@ -48,7 +51,15 @@ def archive_digest(archive: Path) -> str:
         top = manifests[0]
         body = json.loads(_checked_blob(layout, top))
         for child in body.get("manifests", []):
-            _checked_blob(layout, child)
+            child_body = json.loads(_checked_blob(layout, child))
+            if (
+                child.get("annotations", {}).get("vnd.docker.reference.type")
+                == "attestation-manifest"
+            ):
+                continue
+            for blob in [child_body.get("config"), *child_body.get("layers", [])]:
+                if blob:
+                    _checked_blob(layout, blob)
         return str(top["digest"])
 
 

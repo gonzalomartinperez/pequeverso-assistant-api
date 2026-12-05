@@ -28,6 +28,8 @@
         "migrations/**",
         "ratchets/**",
         "deploy/monitoring/**",
+        "deploy/coolify/**",
+        "deploy/secrets.sops.example.yaml",
         ".agents/skills/**",
         ".claude/skills/**",
         "pyproject.toml",

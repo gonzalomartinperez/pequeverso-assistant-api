@@ -120,3 +120,43 @@ def test_record_rejects_a_short_revision(tmp_path: Path):
                 f"--out={tmp_path / 'o'}",
             ]
         )
+
+
+def _layout_with_layer(path: Path, *, drop: str = "", tamper_layer: bool = False) -> None:
+    def blob(data: bytes) -> tuple[str, bytes]:
+        return hashlib.sha256(data).hexdigest(), data
+
+    layer = blob(b"layer-bytes")
+    child = blob(json.dumps({"layers": [{"digest": f"sha256:{layer[0]}", "size": 11}]}).encode())
+    top_body = json.dumps(
+        {"manifests": [{"digest": f"sha256:{child[0]}", "size": len(child[1])}]}
+    ).encode()
+    top = blob(top_body)
+    index = {"manifests": [{"digest": f"sha256:{top[0]}", "size": len(top[1])}]}
+    entries = {
+        "index.json": json.dumps(index).encode(),
+        f"blobs/sha256/{top[0]}": top_body,
+        f"blobs/sha256/{child[0]}": child[1],
+        f"blobs/sha256/{layer[0]}": b"layer-BYTES" if tamper_layer else layer[1],
+    }
+    with tarfile.open(path, "w") as layout:
+        for name, data in entries.items():
+            if name == drop:
+                continue
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            layout.addfile(info, io.BytesIO(data))
+
+
+def test_layer_tampering_is_detected(tmp_path: Path):
+    bad = tmp_path / "layer.tar"
+    _layout_with_layer(bad, tamper_layer=True)
+    with pytest.raises(ValueError, match="does not match"):
+        release_candidate.archive_digest(bad)
+
+
+def test_missing_blob_is_a_value_error(tmp_path: Path):
+    missing = tmp_path / "missing.tar"
+    _layout_with_layer(missing, drop="index.json")
+    with pytest.raises(ValueError, match="missing"):
+        release_candidate.archive_digest(missing)
