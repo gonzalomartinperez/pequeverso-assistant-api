@@ -224,6 +224,55 @@ Parked:
 ### Next item
 
 M5, starting with PVA-M5-X (contract revision 1.7: blocks, progress, capabilities; it absorbs the parked graph nodes) once `checkpoint/M4` is tagged.
+(Superseded by the M5 section below.)
+
+## M5 — API and conversational UX (agent work merged; checkpoint pending)
+
+| Field | Value |
+|---|---|
+| Milestone | M5 API and conversational UX: every task merged or parked; `checkpoint/M5` is tagged by the orchestrator after verification |
+| Date | 2026-12-05 |
+| develop SHA | the merge of the last M5 docs PR |
+
+| Task | PR | Result |
+|---|---|---|
+| Container gate (unblocker) | #193 | `libc6` and `libc-bin` pinned to `2.41-12+deb13u5` beside the zlib1g pin; the Grype High gate was failing every PR |
+| PVA-M5-X (part 1) | #192 | contract 1.7: typed `blocks` on `message.completed` (header `X-Assistant-Blocks` and `FLAG_BLOCKS_V2`), `capabilities` on the session, `blocks.schema.json` published, ADR-0022; a card never carries a price the legacy entry lacks |
+| PVA-M5-X (part 2) | #195 | opt-in `run.progress` events (header `X-Assistant-Progress` and `FLAG_PROGRESS_EVENTS`), dropped without a sequence number otherwise; `run-progress.schema.json` published |
+| PVA-M5.1 | #194 | `ttfd_seconds` (time to first visible text) in the nightly load with a p95 gate and scorecard metric; `streaming_ux` verdict per live turn |
+| PVA-M5.3 | #196 | error catalogue (16 codes) and event catalogue (7 events) with examples; a test keeps them equal to the code |
+| PVA-M5.4 | #197 | consumer parity: legacy clients see the 1.6 stream with every flag on; private and analytics artifacts pinned to their 1.6 digests; handoffs written |
+
+Review chain for each code PR: the reviewer subagent plus a Codex second opinion; every finding reproduced before acting. Notable catches: the OpenAPI `MessageOut` collapsing to a bare object, a price drifting between a card and the legacy entry, citation excerpts mentioning a price, six lifecycle tests that read raw run events, example sequence numbers, a client checkpoint write counted as server silence.
+
+Parked:
+
+- **PVA-M5-X feedback endpoint.** Needs a content-free table in both storage profiles (SQLite migration 003 and a PostgreSQL private-schema migration with its role grants and restore fixture) and an ownership check through the run store. Reasons and values are already specified (`up` or `down`; `incorrect`, `outdated`, `unhelpful`, `other`, `none`). `capabilities.feedback` stays false until it ships, so no client can show a control that does nothing.
+- **PVA-M5-X memory endpoints** (read, confirm one fact, forget) and the consent record. They depend on where the consent record lives and on the DR-07 review (ADR-0021 open question). `capabilities.memory` stays false; the in-memory port and its isolation tests stay as they are.
+- **PVA-M5-X graph nodes** of section 7.1 (`guard_input`, `route`, parallel legs, `finalize_blocks`, `memory_propose`) and the guarantee-window validator. They only pay off once memory and web legs exist, and the one structured call (ADR-0003, ADR-0008) is unchanged; the eval grader `guarantee.days` stays the check.
+- **PVA-M5.2** conversational polish through the prompt gate needs live runs (spend). Recorded as out of scope for now.
+- **Independent M5 score** is taken at M6 with the full re-score.
+
+### Exit criteria evidence
+
+- Contract 1.7 is additive: `contracts.export --check` and the oasdiff gate were green on #192 and #195; the consumer parity test pins the 1.6 digests of the private and analytics artifacts.
+- Every error and stream event has a documented example (`tests/test_contract_documentation.py`).
+- Time to first delta and inter-event gaps are asserted in the nightly load and recorded per live turn.
+- Roadmap exit (P1, P2, P4, P5, P6 at 95, P3 at 90) is not scored here; see the M6 re-score.
+
+### Handoffs (other repositories, opened by their own leads)
+
+- Storefront: refresh the pinned snapshot; teach its SSE validator `run.progress` before sending `X-Assistant-Progress`; render blocks before sending `X-Assistant-Blocks`. A read-only run of its validator over the 1.7 examples passes except the opt-in progress transcript.
+- Backoffice: no refresh needed (ops artifacts byte-identical to 1.6).
+
+### Known issues
+
+- `contracts/manifest.json` digest lines trip the local gitleaks default rules; each regeneration may need a new fingerprint in `.gitleaksignore` (CI allowlists them in `.github/gitleaks.toml`).
+- The first nightly with the `ttfd` gate has not run yet.
+
+### Next item
+
+M6, starting with PVA-M6.1 (mutation floors at target), once `checkpoint/M5` is tagged. The M5 parked items above are candidates if their blockers clear.
 
 ## In-flight tasks
 
@@ -237,6 +286,9 @@ Updated on each task merge (one row per task from `roadmap.md` that is `in-progr
 | PVA-M3.7 | - | parked (owner authorization and spend) | 2026-11-21 |
 | PVA-M4.1 to M4.12 | see the M4 section | done | 2026-11-22 |
 | PVA-M4-X | #174, #180, #181 | partly done; guarantee validator and graph nodes parked (M4 section) | 2026-11-22 |
+| PVA-M5-X | #192, #195 | partly done: blocks, capabilities, progress; feedback, memory endpoints, graph nodes parked (M5 section) | 2026-12-05 |
+| PVA-M5.1, M5.3, M5.4 | #194, #196, #197 | done | 2026-12-05 |
+| PVA-M5.2 | - | parked (live runs, spend) | 2026-12-05 |
 
 ## Ecosystem status (nine repositories; identical table in every repo)
 
