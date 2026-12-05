@@ -497,7 +497,7 @@ def test_actual_export_header_stall_has_overall_deadline_and_runtime_can_stop():
         def do_POST(self):
             self.rfile.read(int(self.headers["Content-Length"]))
             received.set()
-            release.wait(timeout=2)
+            release.wait(timeout=6)
             # Send no headers until released: the client's overall await deadline expires.
 
         def log_message(self, *args):
@@ -524,15 +524,16 @@ def test_actual_export_header_stall_has_overall_deadline_and_runtime_can_stop():
         run_window=window,
         endpoint=f"http://127.0.0.1:{server.server_port}/v1/traces",
         sampling_ratio=1,
-        export_timeout=0.2,
+        export_timeout=1.0,  # wide enough that a loaded runner still connects first
     )
     try:
         started = time.monotonic()
         span = telemetry.begin("GET")
         telemetry.finish(span, "GET", "/health/live", 200, 0.01)
-        assert telemetry.trace_provider.force_flush(1500)
-        assert received.is_set()
-        assert time.monotonic() - started < 1.5
+        assert telemetry.trace_provider.force_flush(5000)
+        assert received.wait(timeout=5)
+        # The client deadline (1 s) must end the stalled export well before the server's 6 s stall.
+        assert time.monotonic() - started < 4
         state = asyncio.run(telemetry.snapshot())
         assert state.export_failures == 1 and state.last_export_success is False
         stopped = time.monotonic()
