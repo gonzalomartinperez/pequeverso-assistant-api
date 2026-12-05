@@ -26,6 +26,7 @@ class Violation(StrEnum):
     UNSUPPORTED_OUTCOME_CLAIM = "unsupported_outcome_claim"
     UNSUPPORTED_POLICY_CLAIM = "unsupported_policy_claim"
     UNSUPPORTED_PAGE_CLAIM = "unsupported_page_claim"
+    PROMPT_LEAK = "prompt_leak"
 
 
 _URL = re.compile(
@@ -247,6 +248,17 @@ class AnswerRules:
     forbidden_terms: tuple[str, ...]
     allowed_urls: frozenset[str] = frozenset()
     known_price_pairs: frozenset[tuple[Decimal, str]] = frozenset()
+    protected_grams: frozenset[tuple[str, ...]] = frozenset()
+    """Word runs of the system instructions; an answer repeating one is a prompt leak."""
+
+
+LEAK_WORDS = 8
+
+
+def word_grams(text: str, size: int = LEAK_WORDS) -> frozenset[tuple[str, ...]]:
+    """Return every run of `size` consecutive folded words of `text`."""
+    words = re.findall(r"[a-z0-9]+", fold(text))
+    return frozenset(tuple(words[i : i + size]) for i in range(len(words) - size + 1))
 
 
 def check_answer(text: str, rules: AnswerRules) -> list[Violation]:
@@ -272,6 +284,8 @@ def check_answer(text: str, rules: AnswerRules) -> list[Violation]:
         (Violation.UNSUPPORTED_OUTCOME_CLAIM, _positive_claim(_OUTCOME_CLAIM, folded)),
     )
     violations.extend(violation for violation, detected in claims if detected)
+    if rules.protected_grams and word_grams(text) & rules.protected_grams:
+        violations.append(Violation.PROMPT_LEAK)
     return violations
 
 

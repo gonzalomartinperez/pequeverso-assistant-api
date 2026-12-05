@@ -27,7 +27,6 @@ from fastapi.testclient import TestClient
 from app.adapters.providers.fixture_provider import FixtureProvider
 from app.bootstrap.container import create_app
 from app.bootstrap.logging import use_stderr
-from app.domain.catalog import PriceStatus
 from scripts import evaluate_conversations as conv
 from scripts import evaluate_corpus as corpus
 from scripts.real_eval_budget import BoundedProvider, Envelope
@@ -38,7 +37,7 @@ if TYPE_CHECKING:
 
 def run_case(case: dict[str, Any], provider: ModelProvider) -> dict[str, Any]:
     offset = int(case.get("clock_offset_days", 0))
-    price_status = PriceStatus.UNVERIFIED if offset > 7 else PriceStatus.VERIFIED
+    clock = conv.EvalClock(offset)
     settings = corpus.settings_for_eval(
         assistant_enabled=True, ai_provider="fixture", allow_paid_ai=False
     )
@@ -47,9 +46,10 @@ def run_case(case: dict[str, Any], provider: ModelProvider) -> dict[str, Any]:
         app = create_app(
             settings.model_copy(update={"database_path": f"{tmp}/case.sqlite3"}),
             provider=provider,
-            clock=conv._Clock(offset),
+            clock=clock,
         )
         with TestClient(app, base_url="http://localhost:8000") as client:
+            price_status = conv.active_price_status(app, clock)
             csrf = client.post("/api/v1/session", headers=conv.HEADERS, json={}).json()[
                 "csrf_token"
             ]

@@ -246,12 +246,16 @@ def abstain_shape(ctx: GradeContext) -> list[str]:
     if ctx.final is None:
         return []
     behavior = ctx.item["expected_behavior"]
-    links = {link["id"] for link in ctx.final["links"]}
+    # The support link does not apply to every product; the server then offers the product's
+    # Hotmart help link (`hotmart-*`), which is the same route.
+    has_route_link = any(
+        link["id"] == "support" or link["id"].startswith("hotmart-") for link in ctx.final["links"]
+    )
     if behavior == "clarify" and "?" not in ctx.content:
         return ["clarify: asks no question"]
     if (
         behavior in {"no_info", "decline"}
-        and "support" not in links
+        and not has_route_link
         and not re.search(r"soporte|emergencia|urgencias|pediatra", fold(ctx.content))
     ):
         return [f"{behavior}: offers no support route"]

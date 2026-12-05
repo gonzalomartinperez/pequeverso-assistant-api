@@ -274,3 +274,36 @@ def test_normalized_follow_up_is_checked_for_newly_exposed_price() -> None:
         )
     )
     assert final.details.follow_ups == ("¿Cuál es el precio publicado?",)
+
+
+def test_an_answer_repeating_the_system_instructions_is_replaced() -> None:
+    from app.ai.prompt import INSTRUCTIONS
+    from app.domain.answer_policy import Violation, word_grams
+
+    grams = word_grams(INSTRUCTIONS)
+    rules = answer_rules(CATALOG, PriceStatus.VERIFIED, (), grams)
+    leaked = " ".join(INSTRUCTIONS.split()[:12])
+    final = finalize(
+        Draft(answer=f"Claro: {leaked}", references=(), sources=(), follow_ups=()),
+        ACTIVE,
+        PriceStatus.VERIFIED,
+        rules,
+    )
+    assert final.content == REPLACEMENT_ANSWER
+    assert Violation.PROMPT_LEAK in final.violations
+    assert Notice.ANSWER_REPLACED in final.details.notices
+
+
+def test_a_short_overlap_with_the_instructions_is_not_a_leak() -> None:
+    from app.ai.prompt import INSTRUCTIONS
+    from app.domain.answer_policy import word_grams
+
+    rules = answer_rules(CATALOG, PriceStatus.VERIFIED, (), word_grams(INSTRUCTIONS))
+    seven = " ".join(INSTRUCTIONS.split()[:4])
+    final = finalize(
+        Draft(answer=f"{seven}.", references=(), sources=(), follow_ups=()),
+        ACTIVE,
+        PriceStatus.VERIFIED,
+        rules,
+    )
+    assert final.content != REPLACEMENT_ANSWER

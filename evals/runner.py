@@ -20,7 +20,6 @@ import math
 import sys
 import tempfile
 from collections import defaultdict
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +32,7 @@ from app.domain.catalog import PriceStatus
 from evals import graders, schema
 from evals.cassette import CaptureProvider, CassetteError, ReplayProvider, Turn
 from scripts import evaluate_conversations as conv
-from scripts.evaluate_corpus import STALE_AFTER_DAYS, settings_for_eval
+from scripts.evaluate_corpus import settings_for_eval
 
 ROOT = Path(__file__).resolve().parents[1]
 CASSETTES = ROOT / "evals" / "golden" / "cassettes"
@@ -45,20 +44,8 @@ SETS = {
 DRAFT = "DRAFT"
 
 
-class GoldenClock:
-    """Deterministic clock: the catalog export time plus the item's offset (never wall time).
-
-    The corpus clock (`max(now, generated_at) + offset`) makes a bundled snapshot stale a week after
-    its export, so the same item would send different requests (prices dropped) depending on the
-    day it runs, and cassettes would go stale by themselves.
-    """
-
-    def __init__(self, offset_days: int) -> None:
-        self._now = conv.CATALOG.generated_at + timedelta(days=offset_days, hours=1)
-
-    def now(self) -> datetime:
-        """Return the pinned time."""
-        return self._now
+GoldenClock = conv.EvalClock
+"""The golden lane shares the evaluators' catalog-relative clock (never host time)."""
 
 
 def _ask(
@@ -85,14 +72,15 @@ def run_items(
     results: list[dict[str, Any]] = []
     counter = 0
     for offset, members in sorted(by_clock.items()):
-        stale = offset > STALE_AFTER_DAYS
-        status = PriceStatus.UNVERIFIED if stale else PriceStatus.VERIFIED
+        clock = conv.EvalClock(offset)
         with tempfile.TemporaryDirectory() as tmp:
             settings = settings_for_eval().model_copy(
                 update={"database_path": f"{tmp}/golden.sqlite3"}
             )
-            app = create_app(settings, provider=provider, clock=GoldenClock(offset))
+            app = create_app(settings, provider=provider, clock=clock)
             with TestClient(app, base_url="http://localhost:8000") as client:
+                status = conv.active_price_status(app, clock)
+                stale = status is PriceStatus.UNVERIFIED
                 for item in members:
                     client.cookies.clear()
                     csrf = client.post("/api/v1/session", headers=conv.HEADERS, json={}).json()[
