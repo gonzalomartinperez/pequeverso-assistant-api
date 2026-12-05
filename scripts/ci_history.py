@@ -5,7 +5,7 @@ run count, duration p50/p95 (seconds, `updated_at - run_started_at` of the lates
 time p50/p95 (`job.started_at - job.created_at`, sampled from the newest `--jobs-per-workflow`
 runs), the first-attempt failure rate and a flake report. The GitHub API exposes only the latest
 attempt of a run, so a run with `run_attempt > 1` is counted as a first-attempt failure, and one
-whose latest attempt succeeded is listed as a flake. Two runs of the same workflow and commit with
+whose latest attempt succeeded is listed as a flake. Two runs of the same workflow, commit and event with
 opposite conclusions are listed as well.
 
 `ratchets/ci-duration.json` is report-only: `check` prints a warning per workflow whose p95
@@ -64,14 +64,19 @@ def flakes(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for run in runs
         if run.get("run_attempt", 1) > 1 and run.get("conclusion") == "success"
     ]
-    by_sha: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    by_key: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for run in runs:
         if run.get("conclusion") in {"success", "failure"} and run.get("head_sha"):
-            by_sha[run["head_sha"]].append(run)
-    for sha, group in sorted(by_sha.items()):
+            by_key[(run["head_sha"], run.get("event", ""))].append(run)
+    for (sha, event), group in sorted(by_key.items()):
         if {run["conclusion"] for run in group} == {"success", "failure"}:
             found.append(
-                {"run": max(run["id"] for run in group), "kind": "mixed-conclusions", "sha": sha}
+                {
+                    "run": max(run["id"] for run in group),
+                    "kind": "mixed-conclusions",
+                    "sha": sha,
+                    "event": event,
+                }
             )
     return found
 

@@ -17,7 +17,13 @@ RUNS = FIXTURE["runs"]
 JOBS = {int(key): value for key, value in FIXTURE["jobs"].items()}
 
 
-def run(identifier: int, conclusion: str = "success", attempt: int = 1, sha: str = "a") -> dict:
+def run(
+    identifier: int,
+    conclusion: str = "success",
+    attempt: int = 1,
+    sha: str = "a",
+    event: str = "push",
+) -> dict:
     return {
         "id": identifier,
         "name": "ci",
@@ -28,6 +34,7 @@ def run(identifier: int, conclusion: str = "success", attempt: int = 1, sha: str
         "updated_at": "2026-12-01T00:10:00Z",
         "run_attempt": attempt,
         "head_sha": sha,
+        "event": event,
     }
 
 
@@ -50,7 +57,8 @@ def test_recorded_fixture_matches_an_independent_calculation() -> None:
     ci = report["ci"]
     assert ci["completed"] == len(done)
     assert ci["duration_p50_seconds"] == seconds[(len(seconds) + 1) // 2 - 1]
-    assert ci["duration_p95_seconds"] == seconds[-1] or ci["duration_p95_seconds"] in seconds
+    rank = -(-95 * len(seconds) // 100)  # ceil(0.95 n) without floats
+    assert ci["duration_p95_seconds"] == seconds[rank - 1]
     assert ci["first_attempt_failures"] == sum(r["conclusion"] == "failure" for r in done)
     assert ci["queue_samples"] > 0
     assert ci["queue_p95_seconds"] >= ci["queue_p50_seconds"] >= 0
@@ -123,3 +131,14 @@ def test_committed_baseline_is_report_only_and_well_formed() -> None:
     assert baseline["budget_factor"] >= 1.0
     for entry in baseline["workflows"].values():
         assert entry["duration_p95_seconds"] > 0
+
+
+def test_mixed_conclusions_are_grouped_by_sha_and_event() -> None:
+    runs = [
+        run(1, conclusion="failure", sha="x", event="pull_request"),
+        run(2, conclusion="success", sha="x", event="push"),
+    ]
+    assert ci_history.summarise(runs, {})["ci"]["flakes"] == []
+    runs.append(run(3, conclusion="success", sha="x", event="pull_request"))
+    flakes = ci_history.summarise(runs, {})["ci"]["flakes"]
+    assert [(f["run"], f["event"]) for f in flakes] == [(3, "pull_request")]

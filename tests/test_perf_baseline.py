@@ -34,9 +34,15 @@ def test_fewer_than_ten_samples_never_enable_a_baseline() -> None:
 def test_ten_samples_enable_the_worst_observed_value() -> None:
     samples = [sample(0.1 + i / 100, 0.05) for i in range(10)]
     derived = pb.derive(samples)
-    assert derived["ttfe_p95_seconds"] == {"samples": 10, "worst": 0.19, "enabled": True}
+    assert derived["ttfe_p95_seconds"] == {
+        "samples": 10,
+        "worst": 0.19,
+        "baseline": 0.2375,
+        "enabled": True,
+    }
     assert derived["ttfd_p95_seconds"]["enabled"] is False
-    assert pb.apply({}, derived)["ttfe_p95_seconds"] == 0.19
+    assert pb.apply({}, derived)["ttfe_p95_seconds"] == 0.2375
+    assert 0.2375 * 1.2 >= 1.5 * 0.19 - 1e-9  # scorecard budget is at least 1.5x the worst run
 
 
 def test_an_existing_baseline_never_rises() -> None:
@@ -46,6 +52,7 @@ def test_an_existing_baseline_never_rises() -> None:
 
 def test_committed_baselines_stay_below_the_absolute_limits() -> None:
     perf = json.loads((ROOT / "ratchets/perf.json").read_text())
-    assert 0 < perf["ttfe_p95_seconds"] < 1.5
-    assert 0 < perf["gap_p95_seconds"] < 0.5
+    assert perf["ttfe_p95_seconds"] * 1.2 >= 1.5 * 0.2782  # worst observed p95
+    assert perf["gap_p95_seconds"] * 1.2 >= 1.5 * 0.0755
+    assert perf["ttfe_p95_seconds"] * 1.2 < 1.5 and perf["gap_p95_seconds"] * 1.2 < 0.5
     assert "ttfd_p95_seconds" not in perf  # only one scheduled run reports it

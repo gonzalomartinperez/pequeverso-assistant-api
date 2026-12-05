@@ -4,7 +4,7 @@
 carries `ttfe_p95_seconds`, `ttfd_p95_seconds` or `gap_p95_seconds`. This script decides whether
 that is justified without inventing numbers: it downloads the `nightly-scorecard` artifact of each
 scheduled nightly run (only `sse-load.json` is read, in memory), and a metric gets a baseline only
-when at least `MINIMUM` scheduled runs report it. The baseline is the worst observed p95, because
+when at least `MINIMUM` scheduled runs report it. The baseline is the worst observed p95 times 1.25 (a 1.5x budget after the scorecard's 1.2), because
 runner variance is large (two runs differed 2.2x in PVA-M2.12) and a median x 1.2 would flake. With
 fewer samples the metric stays on its absolute limit and `--check` says so.
 
@@ -25,6 +25,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 PERF = ROOT / "ratchets" / "perf.json"
 MINIMUM = 10
+# The scorecard multiplies a baseline by 1.2, so storing worst x 1.25 gives a budget of 1.5x the
+# worst observed p95: 20% headroom over the worst run would flake the nightly (runner variance ~2x).
+HEADROOM = 1.25
 METRICS = {
     "ttfe_p95_seconds": ("ttfe_seconds", "p95"),
     "ttfd_p95_seconds": ("ttfd_seconds", "p95"),
@@ -50,6 +53,7 @@ def derive(samples: list[dict[str, float]], minimum: int = MINIMUM) -> dict[str,
         result[name] = {
             "samples": len(values),
             "worst": round(max(values), 4) if values else None,
+            "baseline": round(max(values) * HEADROOM, 4) if values else None,
             "enabled": len(values) >= minimum,
         }
     return result
@@ -62,7 +66,7 @@ def apply(perf: dict[str, Any], derived: dict[str, dict[str, Any]]) -> dict[str,
         if not info["enabled"]:
             continue
         previous = updated.get(name)
-        updated[name] = info["worst"] if previous is None else min(previous, info["worst"])
+        updated[name] = info["baseline"] if previous is None else min(previous, info["baseline"])
     return updated
 
 
