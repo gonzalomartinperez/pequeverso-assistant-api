@@ -265,8 +265,11 @@ AXES = {
 }
 
 
+CHECK_TIMEOUT_SECONDS = 300
+
+
 def _burn_rate_alerts() -> int:
-    """Count burn-rate alert rules defined in the deployed alert file."""
+    """Count burn-rate alert rules defined in the deployed alert file (existence, not behaviour)."""
     path = ROOT / "deploy" / "monitoring" / "alerts.yml"
     if not path.is_file():
         return 0
@@ -281,8 +284,10 @@ def _ci_duration_workflows() -> float | None:
 def _check_status(command: list[str]) -> float | None:
     """Return 0.0 when a repository check command passes, 1.0 when it fails, None if unrunnable."""
     try:
-        done = subprocess.run(command, cwd=ROOT, capture_output=True, check=False)
-    except OSError:
+        done = subprocess.run(
+            command, cwd=ROOT, capture_output=True, check=False, timeout=CHECK_TIMEOUT_SECONDS
+        )
+    except OSError, subprocess.TimeoutExpired:
         return None
     return float(done.returncode != 0)
 

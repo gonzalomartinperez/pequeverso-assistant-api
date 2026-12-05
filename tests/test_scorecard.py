@@ -251,3 +251,37 @@ def test_a_failing_check_command_is_a_regression_not_a_pass(
     monkeypatch.setattr(scorecard, "_check_status", lambda _command: 1.0)
     stale = {m.name: m for m in scorecard.axis_metrics()}["docs_numbers_stale"]
     assert stale.status == "regressed"
+
+
+def test_check_status_reports_unrunnable_and_timed_out_commands_as_unmeasured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+
+    def missing(*_args: object, **_kwargs: object) -> None:
+        raise FileNotFoundError
+
+    def slow(*_args: object, **kwargs: object) -> None:
+        assert kwargs["timeout"] == scorecard.CHECK_TIMEOUT_SECONDS
+        raise subprocess.TimeoutExpired("cmd", 1)
+
+    monkeypatch.setattr(scorecard.subprocess, "run", missing)
+    assert scorecard._check_status(["nope"]) is None
+    monkeypatch.setattr(scorecard.subprocess, "run", slow)
+    assert scorecard._check_status(["slow"]) is None
+
+
+def test_axis_metrics_are_included_in_a_static_run_and_skipped_with_skip_static(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    monkeypatch.setattr(scorecard, "static_metrics", list)
+    monkeypatch.setattr(scorecard, "retrieval_metrics", list)
+    out = tmp_path / "s.json"
+    scorecard.main(["--out", str(out)])
+    with_axes = json.loads(out.read_text(encoding="utf-8"))
+    assert {"docs_numbers_stale", "open_security_alerts"} <= set(with_axes["metrics"])
+    scorecard.main(["--skip-static", "--out", str(out)])
+    skipped = json.loads(out.read_text(encoding="utf-8"))
+    assert "docs_numbers_stale" not in skipped["metrics"]
+    assert "axis D5 has no criterion" in skipped["m6_pass_claim"]["blockers"]

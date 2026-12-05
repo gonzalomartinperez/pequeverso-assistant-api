@@ -142,8 +142,11 @@ real automatic input yet carry an explicit `unmeasured` criterion (D5 open secur
 error-contract cases, P5 and P6 consumer decoder jobs) and nothing is estimated. `scorecard.json`
 has `m6_pass_claim`: `allowed` is true only when no criterion is unmeasured or regressed and every
 axis has one; otherwise `blockers` lists them. Until it is true, no document may claim that M6
-passes on automatic evidence. Judgement axes (message quality review, CRO) are scored by the
-independent evaluator, never here.
+passes on automatic evidence. The D4 criterion (a CI-duration baseline file lists workflows) and the D7 criterion (a burn-rate
+alert rule exists in `deploy/monitoring/alerts.yml`) are existence checks only: they show the
+artifact is there, not that CI is fast or that alerts fire. An allowed claim therefore means "no
+automatic criterion is missing or regressed", never that those axes are excellent. Judgement axes
+(message quality review, CRO) are scored by the independent evaluator, never here.
 
 ## Re-score cadence
 
