@@ -8,7 +8,7 @@ exactly one terminal event: run.completed, run.failed or run.cancelled.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -111,13 +111,5 @@ StreamEvent = Annotated[
     | RunCancelledEvent,
     Field(discriminator="type"),
 ]
-WIRE_EVENT_TYPES = (
-    RunStartedEvent,
-    RunProgressEvent,
-    MessageDeltaEvent,
-    MessageCompletedEvent,
-    RunCompletedEvent,
-    RunFailedEvent,
-    RunCancelledEvent,
-)
+WIRE_EVENT_TYPES = get_args(get_args(StreamEvent)[0])
 TERMINAL_TYPES = frozenset({"run.completed", "run.failed", "run.cancelled"})

@@ -65,3 +65,14 @@ def test_sse_renderer_rejects_unknown_events(kind):
     """Row 6: the renderer rejects events outside the closed wire set."""
     with pytest.raises((TypeError, ValueError)):
         encode(UnknownEvent(type=kind, sequence=0))
+
+
+def test_wire_event_types_cover_every_stream_event_member():
+    from app.presentation.events import WIRE_EVENT_TYPES
+
+    assert len(WIRE_EVENT_TYPES) == 7
+    assert all(
+        isinstance(member, type) and issubclass(member, BaseModel) for member in WIRE_EVENT_TYPES
+    )
+    mapping = ADAPTER.json_schema()["discriminator"]["mapping"]
+    assert {member.model_fields["type"].default for member in WIRE_EVENT_TYPES} == set(mapping)
