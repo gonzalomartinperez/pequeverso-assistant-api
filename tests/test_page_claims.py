@@ -68,3 +68,38 @@ def test_published_individual_shared_total_and_print_subset_counts_remain_allowe
         assert final["content"] == answer and not final["notices"]
         assert "".join(e["text"] for e in events if e["type"] == "message.delta") == answer
         assert len(provider.calls) == 1
+
+
+# --- direct recognizer cases: scope boundaries around the claim (mutation margin) ---------------
+
+
+def _unsupported(text: str) -> bool:
+    from app.adapters.catalog_schema import CatalogParser
+    from app.domain.page_claims import unsupported_page_claim
+    from tests.support import CATALOG_BYTES
+
+    catalog = CatalogParser(
+        frozenset({"pequeverso.com", "consumer.hotmart.com", "refund.hotmart.com"})
+    )(CATALOG_BYTES)
+    return unsupported_page_claim(text, catalog)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # A shared word before the last mention is not in the claim's scope.
+        ("Juega y Safari son ambos geniales, Safari tiene 40 páginas.", False),
+        ("Juega y Safari son geniales; ambos tienen 40 páginas.", True),
+        ("Juega y Safari juntos, Safari tiene 40 páginas.", False),
+        ("Safari y Juega suman 90 páginas en total.", False),
+        ("Safari y Juega suman 80 páginas en total.", True),
+        # A resource named right after the number is the subject of that number.
+        ("Tiene 40 páginas en Safari.", False),
+        ("Tiene 50 páginas en Safari.", True),
+        ("Tiene 40 páginas de Juega.", True),
+        ("Tiene 50 páginas de Juega.", False),
+        ("Tiene 40 páginas, Safari.", False),
+    ],
+)
+def test_page_claim_scope_boundaries(text: str, expected: bool) -> None:
+    assert _unsupported(text) is expected
