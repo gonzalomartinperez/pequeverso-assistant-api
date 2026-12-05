@@ -130,7 +130,9 @@ _CONDITIONAL_CLAIM_PREFIX = re.compile(r"\b(?:si|if|cuando|when)\s+(?:\w+\s+){0,
 
 def fold(text: str) -> str:
     """Lowercase, accent-free form used for term matching."""
-    decomposed = unicodedata.normalize("NFKD", text.lower())
+    # Decompose before lowercasing so compatibility characters (U+2120) fold to lower case once,
+    # then decompose again because lowercasing can introduce combining marks (U+0130).
+    decomposed = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", text).lower())
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
