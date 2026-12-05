@@ -1,0 +1,103 @@
+# MV-R release candidates (PVA-M6.6, OD-64, DR-13). Builds the API, PostgreSQL and Neo4j images
+# with provenance (mode=max) and an SBOM attestation, keeps them as OCI archives plus a CycloneDX
+# SBOM and `release-candidate.json` in CI artifacts, and never pushes or deploys anything. Image
+# publication and deploy apply stay disabled until the owner activates the VPS (DR-13).
+name: release-candidate
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/release-candidate.yml"
+      - "infra/docker/**"
+      - "deploy/monitoring/**"
+      - "scripts/release_candidate.py"
+
+permissions: {}
+
+concurrency:
+  group: release-candidate-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Official prom/prometheus image of the pinned release; promtool ships inside it.
+  PROMETHEUS_IMAGE: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+
+jobs:
+  candidate:
+    name: Candidate ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: pequeverso-assistant-api
+            dockerfile: infra/docker/app/Dockerfile
+          - name: pequeverso-knowledge-postgres
+            dockerfile: infra/docker/postgres/Dockerfile
+          - name: pequeverso-knowledge-neo4j
+            dockerfile: infra/docker/neo4j/Dockerfile
+    env:
+      NAME: ${{ matrix.name }}
+      DOCKERFILE: ${{ matrix.dockerfile }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the OCI archive (provenance mode=max, SBOM attestation, not pushed)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          docker buildx create --name rc --driver docker-container --use >/dev/null
+          docker buildx build -f "$DOCKERFILE" --no-cache \
+            --provenance=mode=max --sbom=true \
+            --build-arg SERVICE_REVISION="$GITHUB_SHA" --build-arg SOURCE_DATE_EPOCH \
+            --output "type=oci,dest=$RUNNER_TEMP/out/$NAME.oci.tar,rewrite-timestamp=true" .
+      - name: Software bill of materials (Syft, CycloneDX)
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          image: oci-archive:${{ runner.temp }}/out/${{ matrix.name }}.oci.tar
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/out/${{ matrix.name }}.sbom.cdx.json
+          upload-artifact: false
+      - name: Record the verified digest (release-candidate.json)
+        run: |
+          python3 -m scripts.release_candidate --name "$NAME" --git-sha "$GITHUB_SHA" \
+            --archive "$RUNNER_TEMP/out/$NAME.oci.tar" --dockerfile "$DOCKERFILE" \
+            --sbom "$RUNNER_TEMP/out/$NAME.sbom.cdx.json" \
+            --builder "github-actions ${RUNNER_OS} buildx docker-container" \
+            --out "$RUNNER_TEMP/out/release-candidate.json"
+      - name: Upload the candidate (CI artifact only)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate-${{ matrix.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 30
+          if-no-files-found: error
+
+  monitoring:
+    name: Alert rules (promtool)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: promtool check rules (pinned official image, no network at run time)
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint promtool \
+            -v "$PWD/deploy/monitoring:/rules:ro" "$PROMETHEUS_IMAGE" \
+            check rules /rules/alerts.yml
