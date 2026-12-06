@@ -535,15 +535,16 @@ def run_pipeline(
     for offset, members in sorted(by_clock.items()):
         if isinstance(provider, BoundedProvider) and provider.envelope.snapshot()["stop_reason"]:
             break
-        stale = offset > STALE_AFTER_DAYS
-        price_status = PriceStatus.UNVERIFIED if stale else PriceStatus.VERIFIED
+        clock = conv.EvalClock(offset)
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(
                 settings.model_copy(update={"database_path": f"{tmp}/corpus.sqlite3"}),
                 provider=provider,
-                clock=conv._Clock(offset),
+                clock=clock,
             )
             with TestClient(app, base_url="http://localhost:8000") as client:
+                price_status = conv.active_price_status(app, clock)
+                stale = price_status is PriceStatus.UNVERIFIED
                 for case in members:
                     if (
                         isinstance(provider, BoundedProvider)

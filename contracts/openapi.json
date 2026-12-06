@@ -506,7 +506,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Successful Response",
+            "description": "Cancellation was requested. The body is empty (the JSON media type is a known inaccuracy kept for v1 compatibility).",
             "content": {
               "application/json": {
                 "schema": {}
@@ -572,6 +572,16 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "404": {
+            "description": "`run_not_found`: no active run with this id in this session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
           }
         }
       }

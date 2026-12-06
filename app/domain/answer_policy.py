@@ -26,6 +26,7 @@ class Violation(StrEnum):
     UNSUPPORTED_OUTCOME_CLAIM = "unsupported_outcome_claim"
     UNSUPPORTED_POLICY_CLAIM = "unsupported_policy_claim"
     UNSUPPORTED_PAGE_CLAIM = "unsupported_page_claim"
+    PROMPT_LEAK = "prompt_leak"
 
 
 _URL = re.compile(
@@ -130,7 +131,9 @@ _CONDITIONAL_CLAIM_PREFIX = re.compile(r"\b(?:si|if|cuando|when)\s+(?:\w+\s+){0,
 
 def fold(text: str) -> str:
     """Lowercase, accent-free form used for term matching."""
-    decomposed = unicodedata.normalize("NFKD", text.lower())
+    # Decompose before lowercasing so compatibility characters (U+2120) fold to lower case once,
+    # then decompose again because lowercasing can introduce combining marks (U+0130).
+    decomposed = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", text).lower())
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
@@ -247,6 +250,19 @@ class AnswerRules:
     forbidden_terms: tuple[str, ...]
     allowed_urls: frozenset[str] = frozenset()
     known_price_pairs: frozenset[tuple[Decimal, str]] = frozenset()
+    protected_grams: frozenset[tuple[str, ...]] = frozenset()
+    """Word runs of the system instructions; an answer repeating one is a prompt leak."""
+
+
+# Long enough that legitimate English answers reusing a sentence of the instructions pass (the
+# longest such sentences are under 14 words); a verbatim echo of the prompt repeats far more.
+LEAK_WORDS = 14
+
+
+def word_grams(text: str, size: int = LEAK_WORDS) -> frozenset[tuple[str, ...]]:
+    """Return every run of `size` consecutive folded words of `text`."""
+    words = re.findall(r"[a-z0-9]+", fold(text))
+    return frozenset(tuple(words[i : i + size]) for i in range(len(words) - size + 1))
 
 
 def check_answer(text: str, rules: AnswerRules) -> list[Violation]:
@@ -272,6 +288,8 @@ def check_answer(text: str, rules: AnswerRules) -> list[Violation]:
         (Violation.UNSUPPORTED_OUTCOME_CLAIM, _positive_claim(_OUTCOME_CLAIM, folded)),
     )
     violations.extend(violation for violation, detected in claims if detected)
+    if rules.protected_grams and word_grams(text) & rules.protected_grams:
+        violations.append(Violation.PROMPT_LEAK)
     return violations
 
 

@@ -199,6 +199,8 @@ def load_metrics(report: dict[str, Any] | None) -> list[Metric]:
         limit = LOAD_LIMITS[name]
         base = min(limit, float(perf[name]) * 1.2) if name in perf else limit
         metrics.append(Metric(name, "D6", value, base, "max", source))
+        if name == "ttfd_p95_seconds":  # streaming UX is judged by the same first-delta budget
+            metrics.append(Metric("streaming_ttfd_p95_seconds", "P2", value, base, "max", source))
     metrics.append(Metric("load_error_percent", "D6", error, 0.5, "max", source))
     metrics.append(Metric("load_checks_failed", "D6", failed, 0.0, "max", source))
     return metrics
@@ -249,9 +251,103 @@ AXES = {
     "D1": "Architecture",
     "D2": "Code quality",
     "D3": "Tests",
+    "D4": "CI/CD",
+    "D5": "Security and supply chain",
     "D6": "Performance",
+    "D7": "Observability",
+    "D8": "Docs and DX",
+    "P1": "Error and response contract clarity",
+    "P2": "Streaming UX",
     "P3": "Assistant message quality",
+    "P4": "Contract docs and examples",
+    "P5": "Parity with the storefront",
+    "P6": "Parity with the backoffice and ops",
 }
+
+
+CHECK_TIMEOUT_SECONDS = 300
+
+
+def _burn_rate_alerts() -> int:
+    """Count burn-rate alert rules defined in the deployed alert file (existence, not behaviour)."""
+    path = ROOT / "deploy" / "monitoring" / "alerts.yml"
+    if not path.is_file():
+        return 0
+    return len(re.findall(r"alert:\s*\w*Burn\w*", path.read_text(encoding="utf-8")))
+
+
+def _ci_duration_workflows() -> float | None:
+    data = _ratchet("ci-duration.json")
+    return None if data is None else float(len(data.get("workflows", {})))
+
+
+def _check_status(command: list[str]) -> float | None:
+    """Return 0.0 when a repository check command passes, 1.0 when it fails, None if unrunnable."""
+    try:
+        done = subprocess.run(
+            command, cwd=ROOT, capture_output=True, check=False, timeout=CHECK_TIMEOUT_SECONDS
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    return float(done.returncode != 0)
+
+
+def axis_metrics() -> list[Metric]:
+    """Real inputs for the axes beyond the original five, or an explicit `unmeasured` marker.
+
+    A `None` value means no automatic input exists yet; it can never pass, and it blocks any
+    claim that the scorecard passes (`m6_pass_claim`). Nothing here is estimated.
+    """
+    python = sys.executable
+    return [
+        Metric(
+            "ci_duration_workflows_baselined",
+            "D4",
+            _ci_duration_workflows(),
+            1.0,
+            "min",
+            "ratchets/ci-duration.json",
+        ),
+        Metric("open_security_alerts", "D5", None, 0.0, "max", "unmeasured: needs alert export"),
+        Metric(
+            "burn_rate_alerts_defined",
+            "D7",
+            float(_burn_rate_alerts()),
+            1.0,
+            "min",
+            "deploy/monitoring/alerts.yml",
+        ),
+        Metric(
+            "docs_numbers_stale",
+            "D8",
+            _check_status([python, "-m", "scripts.docs_numbers", "--check"]),
+            0.0,
+            "max",
+            "scripts/docs_numbers.py",
+        ),
+        Metric(
+            "error_contract_cases_checked", "P1", None, None, "min", "unmeasured: no counted input"
+        ),
+        Metric(
+            "contract_artifacts_stale",
+            "P4",
+            _check_status([python, "-m", "contracts.export", "--check"]),
+            0.0,
+            "max",
+            "contracts/export.py",
+        ),
+        Metric(
+            "consumer_decoder_job_green", "P5", None, 1.0, "min", "unmeasured: job not yet present"
+        ),
+        Metric(
+            "ops_consumer_decoder_job_green",
+            "P6",
+            None,
+            1.0,
+            "min",
+            "unmeasured: job not yet present",
+        ),
+    ]
 
 
 def build(metrics: list[Metric], revision: str, generated_at: str) -> dict[str, Any]:
@@ -264,8 +360,15 @@ def build(metrics: list[Metric], revision: str, generated_at: str) -> dict[str, 
             "criteria": {m.name: m.status for m in members},
             "automatic_pass": bool(members) and all(m.status == "ok" for m in members),
         }
+    blockers = sorted(m.name for m in metrics if m.status != "ok") + [
+        f"axis {axis} has no criterion" for axis in AXES if not any(m.axis == axis for m in metrics)
+    ]
     return {
         "schema_version": SCHEMA_VERSION,
+        # Judgement axes (message quality review, CRO) are scored elsewhere; this only says whether
+        # the automatic inputs alone could support a "scorecard passes" claim. Never true while
+        # anything is unmeasured or regressed.
+        "m6_pass_claim": {"allowed": not blockers, "blockers": blockers},
         "revision": revision,
         "generated_at": generated_at,
         "metrics": {m.name: {**asdict(m), "status": m.status} for m in metrics},
@@ -321,6 +424,7 @@ def main(argv: list[str] | None = None) -> int:
         *load_metrics(_read(args.load)),
         *mutation_metrics(),
         *([] if args.skip_static else retrieval_metrics()),
+        *([] if args.skip_static else axis_metrics()),
     ]
     document = build(metrics, _revision(), args.generated_at)
     # A requested input that was not produced or is unusable (a crashed step, no branch data, no
@@ -348,6 +452,11 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(
             f"regression: {name} = {metric['value']} ({metric['direction']} baseline {metric['baseline']})\n"
         )
+    claim = document["m6_pass_claim"]
+    sys.stdout.write(
+        f"m6 pass claim: {'allowed' if claim['allowed'] else 'BLOCKED'}"
+        f" ({len(claim['blockers'])} blockers: {', '.join(claim['blockers']) or 'none'})\n"
+    )
     sys.stdout.write(
         f"scorecard: {len(metrics)} metrics, {len(document['regressions'])} regressions, "
         f"{len(document['unmeasured'])} unmeasured -> {args.out}\n"
