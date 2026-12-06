@@ -23,6 +23,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 RATCHETS = ROOT / "ratchets"
 SCHEMA_VERSION = 1
@@ -280,7 +282,13 @@ def _slo_alerts_missing() -> float | None:
     if not slo.is_file() or not alerts.is_file():
         return None
     promised = set(re.findall(r"`(Pequeverso\w*Burn\w*)`", slo.read_text(encoding="utf-8")))
-    defined = set(re.findall(r"alert:\s*(\w+)", alerts.read_text(encoding="utf-8")))
+    rules = yaml.safe_load(alerts.read_text(encoding="utf-8")) or {}
+    defined = {
+        str(rule["alert"])
+        for group in rules.get("groups", [])
+        for rule in group.get("rules", [])
+        if isinstance(rule, dict) and "alert" in rule
+    }
     return float(len(promised - defined)) if promised else None
 
 
@@ -297,8 +305,11 @@ def ci_history_ratio(report: dict[str, Any] | None) -> float | None:
     ratios = []
     for name, base in baseline.get("workflows", {}).items():
         current = report.get("workflows", {}).get(name, {}).get("duration_p95_seconds")
-        if current is not None:
-            ratios.append(float(current) / float(base["duration_p95_seconds"]))
+        reference = base.get("duration_p95_seconds")
+        # A baselined workflow without a current p95 (or a zero baseline) is unmeasured, never a pass.
+        if current is None or not reference:
+            return None
+        ratios.append(float(current) / float(reference))
     return round(max(ratios), 4) if ratios else None
 
 

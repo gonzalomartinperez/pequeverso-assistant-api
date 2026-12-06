@@ -146,7 +146,10 @@ passes on automatic evidence. Measured criteria for the CI and observability axe
 the worst current-to-baseline p95 over the workflows in `ratchets/ci-duration.json`, against that
 file's budget factor, computed from a `scripts.ci_history collect` report passed with
 `--ci-history` (the `ci-history` artifact; without it the criterion is `unmeasured`, so the nightly
-scorecard keeps the claim blocked until a report is supplied). D7 `slo_alerts_missing` compares the
+scorecard keeps the claim blocked until a report is supplied; follow-up, owner decision: let the
+scorecard job read the latest `ci-history` artifact, which needs `actions: read` on that job and a
+change to the nightly workflow test; a workflow missing from the report, or with a null p95, also
+makes the criterion unmeasured). D7 `slo_alerts_missing` compares the
 burn-rate alert names promised in `docs/reference/slo.md` with the `alert:` names in
 `deploy/monitoring/alerts.yml` (0 required). D6 also checks that the relative perf baselines are
 enabled in `ratchets/perf.json`. `ci_duration_workflows_baselined` remains an existence check for

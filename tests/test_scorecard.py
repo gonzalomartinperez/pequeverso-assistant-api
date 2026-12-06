@@ -299,10 +299,13 @@ def test_slo_alert_criterion_compares_the_document_with_the_rule_file(
         "| `PequeversoApiAvailabilityBurnFast` | x |\n| `PequeversoApiErrorBurnSlow` | y |\n"
     )
     rules = tmp_path / "deploy/monitoring/alerts.yml"
-    rules.write_text("- alert: PequeversoApiAvailabilityBurnFast\n")
+    rules.write_text(
+        "groups:\n- name: g\n  rules:\n  - alert: PequeversoApiAvailabilityBurnFast\n    expr: up\n"
+    )
     assert scorecard._slo_alerts_missing() == 1.0
     rules.write_text(
-        "- alert: PequeversoApiAvailabilityBurnFast\n- alert: PequeversoApiErrorBurnSlow\n"
+        "groups:\n- name: g\n  rules:\n  - alert: PequeversoApiAvailabilityBurnFast\n    expr: up\n"
+        "  - alert: PequeversoApiErrorBurnSlow\n    expr: up\n"
     )
     assert scorecard._slo_alerts_missing() == 0.0
     slo.write_text("no alerts promised")
@@ -336,7 +339,12 @@ def test_ci_history_ratio_uses_the_worst_baselined_workflow(
     assert scorecard.ci_history_ratio({"workflows": {}}) is None
     metrics = {m.name: m for m in scorecard.axis_metrics(report)}
     assert metrics["ci_p95_to_baseline_ratio"].status == "regressed"  # 1.5 > 1.25 budget
-    within = {"workflows": {"ci": {"duration_p95_seconds": 120.0}}}
+    within = {
+        "workflows": {
+            "ci": {"duration_p95_seconds": 120.0},
+            "nightly": {"duration_p95_seconds": 210.0},
+        }
+    }
     assert {m.name: m for m in scorecard.axis_metrics(within)}[
         "ci_p95_to_baseline_ratio"
     ].status == "ok"
@@ -351,3 +359,37 @@ def test_perf_relative_baselines_criterion_reads_the_committed_ratchet(
     monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
     metric = {m.name: m for m in scorecard.axis_metrics()}["perf_relative_baselines_enabled"]
     assert metric.value == 2.0 and metric.status == "ok"
+
+
+def test_a_comment_naming_an_alert_does_not_define_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "docs/reference").mkdir(parents=True)
+    (tmp_path / "deploy/monitoring").mkdir(parents=True)
+    monkeypatch.setattr(scorecard, "ROOT", tmp_path)
+    (tmp_path / "docs/reference/slo.md").write_text("| `PequeversoApiFooBurn` | x |")
+    (tmp_path / "deploy/monitoring/alerts.yml").write_text(
+        "# alert: PequeversoApiFooBurn\ngroups:\n- name: g\n  rules: []\n"
+    )
+    assert scorecard._slo_alerts_missing() == 1.0
+
+
+def test_ci_history_ratio_is_unmeasured_when_any_baselined_workflow_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    baseline = {
+        "workflows": {"ci": {"duration_p95_seconds": 100.0}, "nightly": {"duration_p95_seconds": 0}}
+    }
+    monkeypatch.setattr(scorecard, "_ratchet", lambda _name: baseline)
+    assert scorecard.ci_history_ratio({"workflows": {"ci": {"duration_p95_seconds": 90.0}}}) is None
+    baseline["workflows"]["nightly"]["duration_p95_seconds"] = 200.0
+    assert scorecard.ci_history_ratio({"workflows": {"ci": {"duration_p95_seconds": 90.0}}}) is None
+    both = {
+        "workflows": {
+            "ci": {"duration_p95_seconds": 90.0},
+            "nightly": {"duration_p95_seconds": None},
+        }
+    }
+    assert scorecard.ci_history_ratio(both) is None
+    both["workflows"]["nightly"]["duration_p95_seconds"] = 100.0
+    assert scorecard.ci_history_ratio(both) == 0.9
