@@ -43,6 +43,13 @@ jobs:
       - name: Read the pins
         id: pins
         run: |
+          set -euo pipefail
+          for key in storefront backoffice; do
+            repo="$(jq -r ".$key.repository" .github/consumer-pins.json)"
+            sha="$(jq -r ".$key.sha" .github/consumer-pins.json)"
+            [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::bad $key repository"; exit 1; }
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad $key sha"; exit 1; }
+          done
           {
             echo "storefront_repo=$(jq -r .storefront.repository .github/consumer-pins.json)"
             echo "storefront_sha=$(jq -r .storefront.sha .github/consumer-pins.json)"

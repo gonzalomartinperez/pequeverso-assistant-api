@@ -107,3 +107,11 @@ def test_pins_are_full_shas_and_the_workflow_is_read_only_and_pinned() -> None:
     assert "secrets." not in text and "persist-credentials: true" not in text
     assert text.count("persist-credentials: false") == 3
     assert "git push" not in text and "gh pr" not in text
+
+
+def test_workflow_validates_pins_before_output_and_installs_nothing() -> None:
+    text = WORKFLOW.read_text()
+    assert text.index("bad $key sha") < text.index('>> "$GITHUB_OUTPUT"')
+    assert "[0-9a-f]{40}" in text
+    for forbidden in ("npm ci", "npm install", "pnpm", "yarn", "npx ", "uv sync", "pip install"):
+        assert forbidden not in text
