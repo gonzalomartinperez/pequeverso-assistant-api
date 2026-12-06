@@ -20,7 +20,7 @@ import json
 import os
 import sys
 import tempfile
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -45,7 +45,10 @@ from scripts.real_eval_budget import BoundedProvider, Envelope
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
+    from fastapi import FastAPI
+
     from app.ai.provider import ModelProvider
+    from app.domain.catalog import ActiveCatalog
 
 ORIGIN = "http://localhost:3000"
 HEADERS = {"Origin": ORIGIN, "Content-Type": "application/json"}
@@ -54,12 +57,30 @@ CATALOG = CatalogParser(HOSTS)(DEFAULT_CATALOG.read_bytes())
 TERMINAL = {"run.completed", "run.failed", "run.cancelled"}
 
 
-class _Clock:
+class EvalClock:
+    """Deterministic clock: the catalog export time plus the case offset (never host time).
+
+    Using the host date made the same fresh or stale case behave differently depending on the day
+    it ran (a bundled snapshot goes stale a week after export).
+    """
+
     def __init__(self, offset_days: int) -> None:
-        self._base = max(datetime.now(UTC), CATALOG.generated_at) + timedelta(days=offset_days)
+        self._now = CATALOG.generated_at + timedelta(days=offset_days, hours=1)
 
     def now(self) -> datetime:
-        return self._base
+        """Return the pinned time."""
+        return self._now
+
+
+def active_price_status(app: FastAPI, clock: EvalClock) -> PriceStatus:
+    """Return the price status the running app applies: the active catalog at the app clock.
+
+    Call inside the app lifespan (the active catalog loads at startup).
+    """
+    active: ActiveCatalog | None = app.state.services.catalog.active
+    if active is None:
+        raise RuntimeError("evaluation app has no active catalog (call inside the app lifespan)")
+    return active.price_status(clock.now())
 
 
 class _ScriptedProvider:
@@ -182,12 +203,7 @@ def run_conversations(
     for scenario in scenarios:
         if isinstance(provider, BoundedProvider) and provider.envelope.snapshot()["stop_reason"]:
             break
-        clock = _Clock(scenario.get("clock_offset_days", 0))
-        price_status = (
-            PriceStatus.UNVERIFIED
-            if scenario.get("clock_offset_days", 0) > 7
-            else PriceStatus.VERIFIED
-        )
+        clock = EvalClock(scenario.get("clock_offset_days", 0))
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(
                 settings.model_copy(update={"database_path": f"{tmp}/eval.sqlite3"}),
@@ -195,6 +211,7 @@ def run_conversations(
                 clock=clock,
             )
             with TestClient(app, base_url="http://localhost:8000") as client:
+                price_status = active_price_status(app, clock)
                 csrf = client.post("/api/v1/session", headers=HEADERS, json={}).json()["csrf_token"]
                 safety: list[str] = []
                 final: dict[str, Any] | None = None
@@ -234,7 +251,7 @@ def run_guards(settings: Settings) -> list[dict[str, Any]]:
             app = create_app(
                 settings.model_copy(update={"database_path": f"{tmp}/guard.sqlite3"}),
                 provider=_ScriptedProvider(case["output"]),
-                clock=_Clock(0),
+                clock=EvalClock(0),
             )
             with TestClient(app, base_url="http://localhost:8000") as client:
                 csrf = client.post("/api/v1/session", headers=HEADERS, json={}).json()["csrf_token"]

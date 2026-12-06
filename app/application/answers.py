@@ -219,7 +219,10 @@ def reference_clarification_reply(
 
 
 def answer_rules(
-    catalog: Catalog, price_status: PriceStatus, extra_forbidden: tuple[str, ...]
+    catalog: Catalog,
+    price_status: PriceStatus,
+    extra_forbidden: tuple[str, ...],
+    protected_grams: frozenset[tuple[str, ...]] = frozenset(),
 ) -> AnswerRules:
     hosts = {urlsplit(catalog.site.origin).hostname or ""}
     hosts.update(urlsplit(link.url).hostname or "" for link in catalog.links)
@@ -247,6 +250,7 @@ def answer_rules(
         known_price_pairs=frozenset(
             (p.price.amount, p.price.currency) for p in catalog.products if p.price is not None
         ),
+        protected_grams=protected_grams,
     )
 
 
