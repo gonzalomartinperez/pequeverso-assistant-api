@@ -30,21 +30,25 @@ def test_local_runner_scores_frozen_results_without_tracing_or_uploads(
         ),
         SyntheticRetrievalResult("synthetic.policy", ("document:policy",), ("document:policy",)),
     )
-    # SDK 0.14.9 explicitly marks offline upload_results=False as beta. Assert its exact
-    # warning instead of weakening the repository-wide warnings-as-errors policy.
+    # The SDK marks offline uploads=False as beta (`upload_results` up to 0.14, `upload_runs`
+    # from 0.16). Assert the exact known warnings instead of weakening the repository-wide
+    # warnings-as-errors policy.
     with pytest.warns(
         (UserWarning, DeprecationWarning),
-        match=r"'upload_results' parameter|'asyncio\.iscoroutinefunction'",
+        match=r"'upload_(results|runs)' parameter|'asyncio\.iscoroutinefunction'",
     ) as captured:
         scores = asyncio.run(evaluate_synthetic_retrieval(records, manifest_sha256="a" * 64))
-    expected_warnings = {
+    beta = {
         "'upload_results' parameter is in beta.",
-        (
-            "'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; "
-            "use inspect.iscoroutinefunction() instead"
-        ),
+        "'upload_runs' parameter is in beta.",
     }
-    assert {str(warning.message) for warning in captured} == expected_warnings
+    coroutine = (
+        "'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; "
+        "use inspect.iscoroutinefunction() instead"
+    )
+    messages = {str(warning.message) for warning in captured}
+    assert len(messages & beta) == 1
+    assert messages <= beta | {coroutine}
     assert {score.case_id: score.recall for score in scores} == {
         "synthetic.comparison": 0.5,
         "synthetic.policy": 1.0,
