@@ -1,0 +1,59 @@
+name: ci-history
+
+# Read-only CI history report (GET only against the GitHub API): 30-day rolling duration, queue
+# time, first-attempt failures and flakes per workflow (scripts/ci_history.py). Report-only while
+# ratchets/ci-duration.json has mode "report-only". No secrets; the default token reads actions.
+on:
+  schedule:
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/ci-history.yml"
+      - "scripts/ci_history.py"
+
+permissions: {}
+
+concurrency:
+  group: ci-history-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci-history:
+    name: CI history report (30 days, report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Collect CI history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 -m scripts.ci_history collect --repo "$REPO" --days 30 --out "$RUNNER_TEMP/ci-history.json"
+      - name: Compare with the report-only duration baseline
+        run: python3 -m scripts.ci_history check "$RUNNER_TEMP/ci-history.json"
+      - name: Summary
+        run: |
+          python3 - "$RUNNER_TEMP/ci-history.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          print("| workflow | runs | p50 s | p95 s | queue p95 s | first-attempt failures | flakes |")
+          print("|---|---:|---:|---:|---:|---:|---:|")
+          for name, w in report["workflows"].items():
+              print(f"| {name} | {w['runs']} | {w['duration_p50_seconds']} | {w['duration_p95_seconds']} | {w['queue_p95_seconds']} | {w['first_attempt_failures']} | {len(w['flakes'])} |")
+          PY
+      - name: Upload CI history
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-history
+          path: ${{ runner.temp }}/ci-history.json
+          retention-days: 30
+          if-no-files-found: warn

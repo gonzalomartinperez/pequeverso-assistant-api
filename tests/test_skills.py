@@ -5,26 +5,54 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections import Counter
 
 import pytest
 
-from scripts.validate_skills import SKILL_NAMES, SkillValidationError, frontmatter, validate
+from scripts import skill_activation as activation
+from scripts.validate_skills import (
+    SKILL_NAMES,
+    SkillValidationError,
+    frontmatter,
+    routing_bank,
+    validate,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 METADATA = 'metadata:\n  owner: tester\n  last-reviewed: "2026-11-14"\n  version: "1.0.0"\n'
 
 
-def triggers(name: str, **changes: object) -> str:
+def triggers(name: str, bank: dict[str, Counter[str]] | None = None, **changes: object) -> str:
+    """A valid evaluated file for the synthetic checkout, with results from the real evaluator."""
+    words = ("alpha", "beta", "gamma", "delta", "epsilon", "zeta")
+    queries = [
+        {
+            "query": f"{name} {word}",
+            "should_trigger": True,
+            "split": "train" if i < 3 else "validation",
+        }
+        for i, word in enumerate(words)
+    ] + [
+        {
+            "query": f"gardening {word} recipe",
+            "should_trigger": False,
+            "split": "train" if i < 3 else "validation",
+        }
+        for i, word in enumerate(words)
+    ]
     data: dict[str, object] = {
         "skill": name,
-        "status": "stub",
-        "protocol": "docs/reference/agent-skills.md#activation-evals",
-        "queries": [
-            {"query": "do the thing", "should_trigger": True, "split": "train"},
-            {"query": "do something else", "should_trigger": False, "split": "validation"},
-        ],
+        "status": "evaluated",
+        "evaluator": activation.EVALUATOR,
+        "queries": queries,
     }
-    return json.dumps(data | changes)
+    data |= changes
+    if "results" not in changes and bank is not None:
+        data["results"] = activation.score(name, data["queries"], bank)  # type: ignore[arg-type]
+    return json.dumps(data)
 
 
 @pytest.fixture
@@ -40,9 +68,13 @@ def checkout(tmp_path: Path) -> Path:
             f"# {name}\n\nRead `docs/procedure.md`.\n\n## Limits\n\nProcedure only: {name}.\n"
         )
         (folder / "evals").mkdir()
-        (folder / "evals/triggers.json").write_text(triggers(name))
         (tmp_path / ".claude/skills" / name).symlink_to(
             "../../.agents/skills/" + name, target_is_directory=True
+        )
+    bank = routing_bank(tmp_path / ".agents/skills")
+    for name in SKILL_NAMES:
+        (tmp_path / ".agents/skills" / name / "evals/triggers.json").write_text(
+            triggers(name, bank)
         )
     return tmp_path
 
@@ -249,34 +281,37 @@ def test_metadata_block_is_required_and_validated(checkout: Path, failure: str) 
         "symlink",
     ],
 )
-def test_activation_eval_stub_is_required_and_validated(checkout: Path, failure: str) -> None:
+def test_activation_evals_are_required_and_validated(checkout: Path, failure: str) -> None:
     name = min(SKILL_NAMES)
     path = checkout / ".agents/skills" / name / "evals/triggers.json"
     if failure == "missing":
         path.unlink()
         (path.parent / "keep.md").write_text("Keeps the directory non-empty.")
     elif failure == "wrong-skill":
-        path.write_text(triggers("api-other"))
+        path.write_text(triggers("api-other", None))
     elif failure == "invalid-json":
         path.write_text('{"skill": ')
     elif failure == "empty":
-        path.write_text(triggers(name, queries=[]))
+        path.write_text(triggers(name, None, queries=[]))
     elif failure == "symlink":
         real = path.parent / "real.json"
         path.rename(real)
         path.symlink_to("real.json")
     elif failure == "no-negative":
         path.write_text(
-            triggers(name, queries=[{"query": "a", "should_trigger": True, "split": "train"}])
+            triggers(name, None, queries=[{"query": "a", "should_trigger": True, "split": "train"}])
         )
     elif failure == "no-positive":
         path.write_text(
-            triggers(name, queries=[{"query": "a", "should_trigger": False, "split": "train"}])
+            triggers(
+                name, None, queries=[{"query": "a", "should_trigger": False, "split": "train"}]
+            )
         )
     else:
         path.write_text(
             triggers(
                 name,
+                None,
                 queries=[
                     {"query": "a", "should_trigger": True, "split": "test"},
                     {"query": "b", "should_trigger": False, "split": "train"},
@@ -285,3 +320,98 @@ def test_activation_eval_stub_is_required_and_validated(checkout: Path, failure:
         )
     with pytest.raises(SkillValidationError):
         validate(checkout)
+
+
+def test_every_actual_skill_has_a_real_evaluated_activation_eval() -> None:
+    for name in SKILL_NAMES:
+        data = json.loads((ROOT / ".agents/skills" / name / "evals/triggers.json").read_text())
+        assert data["status"] == "evaluated"
+        assert len(data["queries"]) >= activation.MIN_QUERIES
+        for split in ("train", "validation"):
+            assert data["results"][split]["precision"] >= activation.FLOOR
+            assert data["results"][split]["recall"] >= activation.FLOOR
+
+
+def test_stub_status_fails_validation(checkout: Path) -> None:
+    name = min(SKILL_NAMES)
+    path = checkout / ".agents/skills" / name / "evals/triggers.json"
+    stub = json.loads(path.read_text()) | {"status": "stub"}
+    path.write_text(json.dumps(stub))
+    with pytest.raises(SkillValidationError, match="stub"):
+        validate(checkout)
+
+
+def test_original_stub_format_fails_validation(checkout: Path) -> None:
+    name = min(SKILL_NAMES)
+    path = checkout / ".agents/skills" / name / "evals/triggers.json"
+    path.write_text(
+        json.dumps(
+            {
+                "skill": name,
+                "status": "stub",
+                "protocol": "docs/reference/agent-skills.md#activation-evals",
+                "queries": [
+                    {"query": "do the thing", "should_trigger": True, "split": "train"},
+                    {"query": "do something else", "should_trigger": False, "split": "validation"},
+                ],
+            }
+        )
+    )
+    with pytest.raises(SkillValidationError):
+        validate(checkout)
+
+
+def test_too_few_queries_fail_validation(checkout: Path) -> None:
+    name = min(SKILL_NAMES)
+    path = checkout / ".agents/skills" / name / "evals/triggers.json"
+    data = json.loads(path.read_text())
+    data["queries"] = data["queries"][:3] + data["queries"][6:9]
+    path.write_text(json.dumps(data))
+    with pytest.raises(SkillValidationError, match="at least"):
+        validate(checkout)
+
+
+def test_unrecorded_or_stale_results_fail_validation(checkout: Path) -> None:
+    name = min(SKILL_NAMES)
+    path = checkout / ".agents/skills" / name / "evals/triggers.json"
+    data = json.loads(path.read_text())
+    data["results"]["validation"]["precision"] = 0.5
+    path.write_text(json.dumps(data))
+    with pytest.raises(SkillValidationError, match="recorded results"):
+        validate(checkout)
+    del data["results"]
+    path.write_text(json.dumps(data))
+    with pytest.raises(SkillValidationError, match="recorded results"):
+        validate(checkout)
+
+
+def test_precision_or_recall_below_the_floor_fails_validation(checkout: Path) -> None:
+    name = min(SKILL_NAMES)
+    path = checkout / ".agents/skills" / name / "evals/triggers.json"
+    data = json.loads(path.read_text())
+    data["queries"][0]["query"] = "unrelated gardening words"  # a positive the matcher misses
+    data["results"] = activation.score(
+        name, data["queries"], routing_bank(checkout / ".agents/skills")
+    )
+    path.write_text(json.dumps(data))
+    with pytest.raises(SkillValidationError, match="below"):
+        validate(checkout)
+
+
+def test_duplicate_queries_fail_validation(checkout: Path) -> None:
+    name = min(SKILL_NAMES)
+    path = checkout / ".agents/skills" / name / "evals/triggers.json"
+    data = json.loads(path.read_text())
+    data["queries"][1]["query"] = data["queries"][0]["query"]
+    path.write_text(json.dumps(data))
+    with pytest.raises(SkillValidationError, match="duplicate"):
+        validate(checkout)
+
+
+def test_evaluator_is_deterministic_and_selects_the_matching_skill() -> None:
+    texts = {"a": "release hotfix promote main", "b": "catalog storefront sync export"}
+    bank = activation.profiles(texts)
+    assert activation.select("promote the hotfix to main", bank) == "a"
+    assert activation.select("sync the storefront catalog", bank) == "b"
+    assert activation.select("water the garden", bank) is None
+    assert activation.select("", bank) is None

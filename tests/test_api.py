@@ -49,6 +49,7 @@ def test_session_create_restore_and_cookie_flags(tmp_path: Path) -> None:
         cookie = first.headers["set-cookie"]
         assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Path=/" in cookie
         assert "Domain=" not in cookie
+        assert "Max-Age=86400" in cookie
         again = c.post("/api/v1/session", headers=JSON_HEADERS, json={})
         assert again.status_code == 200
         assert again.json()["csrf_token"] == first.json()["csrf_token"]
@@ -86,6 +87,7 @@ def test_production_cookie_uses_host_prefix_and_secure(tmp_path: Path) -> None:
         assert response.status_code == 201
         cookie = response.headers["set-cookie"]
         assert cookie.startswith("__Host-pv_assistant=") and "Secure" in cookie
+        assert "Max-Age=86400" in cookie and "Path=/" in cookie and "Domain=" not in cookie
         assert c.get("/api/v1/openapi.json").status_code == 404
 
 

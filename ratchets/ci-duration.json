@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "mode": "report-only",
+  "description": "Report-only CI duration baseline (gap lane C, T7). Measured by scripts/ci_history.py over the 30 days before 2026-12-05 (GitHub API, read-only), workflows with at least 20 completed runs. p95 is wall-clock from run_started_at to the last update of the latest attempt, so it includes queueing on the runner and the self-hosted fallback period. The daily ci-history workflow warns when a workflow's 30-day p95 exceeds baseline x budget_factor. Set mode to enforce only after the owner reviews a few weeks of reports.",
+  "window_days": 30,
+  "budget_factor": 1.25,
+  "measured_at": "2026-12-05T20:34:12Z",
+  "workflows": {
+    "Push on develop": {
+      "duration_p50_seconds": 94.0,
+      "duration_p95_seconds": 433.0,
+      "completed_runs": 59
+    },
+    "ci": {
+      "duration_p50_seconds": 350.0,
+      "duration_p95_seconds": 958.0,
+      "completed_runs": 180
+    },
+    "compat": {
+      "duration_p50_seconds": 124.0,
+      "duration_p95_seconds": 259.0,
+      "completed_runs": 62
+    },
+    "drift": {
+      "duration_p50_seconds": 24.0,
+      "duration_p95_seconds": 242.0,
+      "completed_runs": 128
+    },
+    "mutation": {
+      "duration_p50_seconds": 29.0,
+      "duration_p95_seconds": 2140.0,
+      "completed_runs": 133
+    },
+    "nightly": {
+      "duration_p50_seconds": 1044.0,
+      "duration_p95_seconds": 1750.0,
+      "completed_runs": 71
+    }
+  }
+}

@@ -1,0 +1,788 @@
+{
+ "runs": [
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:39:02Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "591919c160c1cac9ddc10a415daf7e649ae8d258",
+   "id": 47505333610,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:39:02Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:50:41Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:39:02Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "591919c160c1cac9ddc10a415daf7e649ae8d258",
+   "id": 47505333244,
+   "name": "mutation",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:39:02Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:53:13Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:39:02Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "591919c160c1cac9ddc10a415daf7e649ae8d258",
+   "id": 47505333354,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:39:02Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T10:08:12Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:39:02Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "591919c160c1cac9ddc10a415daf7e649ae8d258",
+   "id": 47505333214,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:39:02Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:42:38Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:32:07Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "735825a60d0ab1afba02bd68aca81b975b280ae4",
+   "id": 47504741753,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:32:07Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:40:13Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:32:06Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "735825a60d0ab1afba02bd68aca81b975b280ae4",
+   "id": 47504741462,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:32:06Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:51:24Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:32:06Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "735825a60d0ab1afba02bd68aca81b975b280ae4",
+   "id": 47504741443,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:32:06Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:34:32Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:25:53Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "27d59616b092ddecef9e1ff7eb939209fee3a5f0",
+   "id": 47504216230,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:25:53Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:28:21Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:25:53Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "27d59616b092ddecef9e1ff7eb939209fee3a5f0",
+   "id": 47504216475,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:25:53Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:32:39Z"
+  },
+  {
+   "conclusion": "cancelled",
+   "created_at": "2026-12-05T09:25:53Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "27d59616b092ddecef9e1ff7eb939209fee3a5f0",
+   "id": 47504216150,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:25:53Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:32:07Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:20:19Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "0372f7947841f76a2edca872d16f8dbdbcda39ff",
+   "id": 47503730790,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:20:19Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:22:23Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:20:19Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "0372f7947841f76a2edca872d16f8dbdbcda39ff",
+   "id": 47503731157,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:20:19Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:28:42Z"
+  },
+  {
+   "conclusion": "cancelled",
+   "created_at": "2026-12-05T09:20:19Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "0372f7947841f76a2edca872d16f8dbdbcda39ff",
+   "id": 47503730691,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:20:19Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:25:54Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:14:53Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "41a877aa6667b9eb84b4553bb8f64c9a8154c46b",
+   "id": 47503246818,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:14:53Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:20:34Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:14:52Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "41a877aa6667b9eb84b4553bb8f64c9a8154c46b",
+   "id": 47503246338,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:14:52Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:16:49Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:14:52Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "41a877aa6667b9eb84b4553bb8f64c9a8154c46b",
+   "id": 47503246328,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:14:52Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:34:40Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:07:07Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "0d2a1116b56d78a4485a87a62b7af51ab7bc4228",
+   "id": 47502566074,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:07:07Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:13:37Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T09:07:07Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "0d2a1116b56d78a4485a87a62b7af51ab7bc4228",
+   "id": 47502565794,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:07:07Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:09:35Z"
+  },
+  {
+   "conclusion": "cancelled",
+   "created_at": "2026-12-05T09:07:07Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "0d2a1116b56d78a4485a87a62b7af51ab7bc4228",
+   "id": 47502565805,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T09:07:07Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:14:54Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T08:59:28Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "cdea992698e7362ffd0965b3bc6b64f516341c8d",
+   "id": 47501868163,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T08:59:28Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:01:31Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T08:59:28Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "cdea992698e7362ffd0965b3bc6b64f516341c8d",
+   "id": 47501868476,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T08:59:28Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:06:06Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T08:59:28Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "cdea992698e7362ffd0965b3bc6b64f516341c8d",
+   "id": 47501868170,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T08:59:28Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T09:16:25Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T07:43:43Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "1125719ef3122f70aa10290f74175a318f9bc1bd",
+   "id": 47495496512,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T07:43:43Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T08:00:25Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T07:43:43Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "1125719ef3122f70aa10290f74175a318f9bc1bd",
+   "id": 47495496501,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T07:43:43Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T07:45:38Z"
+  },
+  {
+   "conclusion": "failure",
+   "created_at": "2026-12-05T07:43:43Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "1125719ef3122f70aa10290f74175a318f9bc1bd",
+   "id": 47495496792,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T07:43:43Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T07:49:54Z"
+  },
+  {
+   "conclusion": "failure",
+   "created_at": "2026-12-05T07:13:00Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "56a15dcc6619e2a8bf285f54b35c81878a6a3c11",
+   "id": 47492900085,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T07:13:00Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T07:24:31Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T07:12:59Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "56a15dcc6619e2a8bf285f54b35c81878a6a3c11",
+   "id": 47492899661,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T07:12:59Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T07:32:05Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T07:12:59Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "56a15dcc6619e2a8bf285f54b35c81878a6a3c11",
+   "id": 47492899748,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T07:12:59Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T07:17:39Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:50:17Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "6465c2a64c597caea8b7734e684d1a6988ead1ee",
+   "id": 47490985759,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:50:17Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:54:36Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:50:17Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "6465c2a64c597caea8b7734e684d1a6988ead1ee",
+   "id": 47490985923,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:50:17Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:57:54Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:50:17Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "6465c2a64c597caea8b7734e684d1a6988ead1ee",
+   "id": 47490985762,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:50:17Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T07:12:33Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:26:51Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "bf9e4437e6fc8cb6988d6dc9baf4ed2355436f43",
+   "id": 47488968170,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:26:51Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:29:51Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:26:51Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "bf9e4437e6fc8cb6988d6dc9baf4ed2355436f43",
+   "id": 47488968536,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:26:51Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:36:32Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:26:51Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "bf9e4437e6fc8cb6988d6dc9baf4ed2355436f43",
+   "id": 47488968237,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:26:51Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:55:29Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:10:58Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "024a125df51db47f7b16c67ec94560e1984c8566",
+   "id": 47487586262,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:10:58Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:31:02Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:10:58Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "024a125df51db47f7b16c67ec94560e1984c8566",
+   "id": 47487585969,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:10:58Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:14:08Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T06:10:58Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "024a125df51db47f7b16c67ec94560e1984c8566",
+   "id": 47487586021,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T06:10:58Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:38:20Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T05:48:14Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "067d767eace1c6aadfe1cab649e107d2530917a3",
+   "id": 47485673039,
+   "name": "ci",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T05:48:14Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:11:04Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T05:48:13Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "067d767eace1c6aadfe1cab649e107d2530917a3",
+   "id": 47485672746,
+   "name": "compat",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T05:48:13Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T05:53:58Z"
+  },
+  {
+   "conclusion": "success",
+   "created_at": "2026-12-05T05:48:13Z",
+   "event": "push",
+   "head_branch": "develop",
+   "head_sha": "067d767eace1c6aadfe1cab649e107d2530917a3",
+   "id": 47485672726,
+   "name": "nightly",
+   "run_attempt": 1,
+   "run_started_at": "2026-12-05T05:48:13Z",
+   "status": "completed",
+   "updated_at": "2026-12-05T06:16:09Z"
+  }
+ ],
+ "jobs": {
+  "47505333610": [
+   {
+    "id": 145628213953,
+    "name": "classify / classify",
+    "created_at": "2026-12-05T09:39:03Z",
+    "started_at": "2026-12-05T09:41:24Z",
+    "completed_at": "2026-12-05T09:41:36Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892653,
+    "name": "Workflow validation",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:43:21Z",
+    "completed_at": "2026-12-05T09:43:38Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892665,
+    "name": "Static checks",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:43:58Z",
+    "completed_at": "2026-12-05T09:45:47Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892678,
+    "name": "Secret scan",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:44:55Z",
+    "completed_at": "2026-12-05T09:45:03Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892799,
+    "name": "security / actionlint",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:43:38Z",
+    "completed_at": "2026-12-05T09:43:52Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892834,
+    "name": "docs / links",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:44:55Z",
+    "completed_at": "2026-12-05T09:45:09Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892838,
+    "name": "security / zizmor",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:43:41Z",
+    "completed_at": "2026-12-05T09:44:02Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892839,
+    "name": "docs / readme",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:45:12Z",
+    "completed_at": "2026-12-05T09:45:27Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628892860,
+    "name": "docs / markdown",
+    "created_at": "2026-12-05T09:41:36Z",
+    "started_at": "2026-12-05T09:45:29Z",
+    "completed_at": "2026-12-05T09:45:41Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628894378,
+    "name": "security / dependency-review",
+    "created_at": "2026-12-05T09:41:37Z",
+    "started_at": "2026-12-05T09:41:37Z",
+    "completed_at": "2026-12-05T09:41:36Z",
+    "conclusion": "skipped"
+   },
+   {
+    "id": 145628894734,
+    "name": "security / gitleaks",
+    "created_at": "2026-12-05T09:41:37Z",
+    "started_at": "2026-12-05T09:41:37Z",
+    "completed_at": "2026-12-05T09:41:36Z",
+    "conclusion": "skipped"
+   },
+   {
+    "id": 145629994677,
+    "name": "Database tests",
+    "created_at": "2026-12-05T09:45:47Z",
+    "started_at": "2026-12-05T09:46:02Z",
+    "completed_at": "2026-12-05T09:49:24Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145629994678,
+    "name": "Container verification",
+    "created_at": "2026-12-05T09:45:47Z",
+    "started_at": "2026-12-05T09:45:51Z",
+    "completed_at": "2026-12-05T09:48:46Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145630956996,
+    "name": "ci-gate",
+    "created_at": "2026-12-05T09:49:24Z",
+    "started_at": "2026-12-05T09:49:32Z",
+    "completed_at": "2026-12-05T09:49:44Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145631042798,
+    "name": "checks",
+    "created_at": "2026-12-05T09:49:44Z",
+    "started_at": "2026-12-05T09:50:37Z",
+    "completed_at": "2026-12-05T09:50:41Z",
+    "conclusion": "success"
+   }
+  ],
+  "47505333354": [
+   {
+    "id": 145631480239,
+    "name": "Nightly quality scorecard",
+    "created_at": "2026-12-05T09:51:24Z",
+    "started_at": "2026-12-05T09:51:27Z",
+    "completed_at": "2026-12-05T10:08:11Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145631480488,
+    "name": "Schemathesis contract suite (500 examples per operation)",
+    "created_at": "2026-12-05T09:51:24Z",
+    "started_at": "2026-12-05T09:51:27Z",
+    "completed_at": "2026-12-05T09:52:26Z",
+    "conclusion": "success"
+   }
+  ],
+  "47504741753": [
+   {
+    "id": 145626364911,
+    "name": "classify / classify",
+    "created_at": "2026-12-05T09:32:07Z",
+    "started_at": "2026-12-05T09:32:10Z",
+    "completed_at": "2026-12-05T09:32:21Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425829,
+    "name": "Secret scan",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:32Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425858,
+    "name": "Static checks",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:24Z",
+    "completed_at": "2026-12-05T09:34:41Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425869,
+    "name": "Workflow validation",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:36Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425925,
+    "name": "docs / links",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:35Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425927,
+    "name": "docs / markdown",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:38Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425968,
+    "name": "docs / readme",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:32Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626425980,
+    "name": "security / zizmor",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:37Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626426051,
+    "name": "security / actionlint",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:23Z",
+    "completed_at": "2026-12-05T09:32:37Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145626427391,
+    "name": "security / gitleaks",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:21Z",
+    "completed_at": "2026-12-05T09:32:21Z",
+    "conclusion": "skipped"
+   },
+   {
+    "id": 145626427633,
+    "name": "security / dependency-review",
+    "created_at": "2026-12-05T09:32:21Z",
+    "started_at": "2026-12-05T09:32:21Z",
+    "completed_at": "2026-12-05T09:32:21Z",
+    "conclusion": "skipped"
+   },
+   {
+    "id": 145627050716,
+    "name": "Database tests",
+    "created_at": "2026-12-05T09:34:41Z",
+    "started_at": "2026-12-05T09:34:46Z",
+    "completed_at": "2026-12-05T09:37:26Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145627050726,
+    "name": "Container verification",
+    "created_at": "2026-12-05T09:34:41Z",
+    "started_at": "2026-12-05T09:34:57Z",
+    "completed_at": "2026-12-05T09:38:44Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628132483,
+    "name": "ci-gate",
+    "created_at": "2026-12-05T09:38:44Z",
+    "started_at": "2026-12-05T09:38:53Z",
+    "completed_at": "2026-12-05T09:39:05Z",
+    "conclusion": "success"
+   },
+   {
+    "id": 145628222442,
+    "name": "checks",
+    "created_at": "2026-12-05T09:39:05Z",
+    "started_at": "2026-12-05T09:40:10Z",
+    "completed_at": "2026-12-05T09:40:12Z",
+    "conclusion": "success"
+   }
+  ]
+ }
+}

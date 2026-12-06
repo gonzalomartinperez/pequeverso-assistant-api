@@ -102,6 +102,17 @@ exceptions identify only those original immutable findings; no path-wide or rule
 exception was added. The value was independently verified as a committed Git object, and
 the private-key byte exposure check found no match in the candidate sources or preview files.
 
+### Code scanning triage (CodeQL, 2026-12-05)
+
+| Alert | Rule and location | Verdict | Reason |
+|---|---|---|---|
+| #1 | `py/cookie-injection`, `app/presentation/http.py` `_set_cookie` | Fixed in code | The cookie value is now matched against `^[A-Za-z0-9_-]{1,128}$` (the `token_urlsafe` alphabet) before it reaches `Set-Cookie`; anything else raises `session_expired`. A test covers the rejection. |
+| #3 | `py/clear-text-storage-sensitive-data`, `app/presentation/http.py` `_set_cookie` | False positive, to be dismissed on GitHub by the lead after merge | The value is the opaque session secret, which the browser must hold in an HttpOnly cookie by design; the server stores only its SHA-256 digest. The cookie is the intended transport, so the rule cannot be satisfied without removing the session. |
+| #7 | `py/clear-text-logging-sensitive-data`, `tests/test_security.py` | False positive | `SECRET_QUESTION` is a literal canary string in a test that logs it on purpose to prove the log formatter scrubs conversation content. It is not a credential. |
+| #8 | `py/clear-text-storage-sensitive-data`, `scripts/smoke_knowledge_neo4j.py` | False positive | A per-run `secrets.token_hex(24)` password for a throwaway local Neo4j container, written to a file under a 0700 temp directory that is removed at the end. No real credential exists. |
+| #9 | same rule, `scripts/smoke_graph_runtime.py` (PostgreSQL env file) | False positive | Per-run random password for a throwaway local PostgreSQL fixture container; the file is `chmod 600` in a private temp directory and deleted after the run. |
+| #10 | same rule, `scripts/smoke_graph_runtime.py` (service connection config) | False positive | Same per-run fixture password in a local DSN for a loopback-only container; the file lives only in the private temp directory. |
+
 ## Repository security settings and scheduled scans
 
 | Control | Where | Cadence |
