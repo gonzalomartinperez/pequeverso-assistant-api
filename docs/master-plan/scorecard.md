@@ -145,11 +145,12 @@ axis has one; otherwise `blockers` lists them. Until it is true, no document may
 passes on automatic evidence. Measured criteria for the CI and observability axes (2026-12-06): D4 `ci_p95_to_baseline_ratio` is
 the worst current-to-baseline p95 over the workflows in `ratchets/ci-duration.json`, against that
 file's budget factor, computed from a `scripts.ci_history collect` report passed with
-`--ci-history` (the `ci-history` artifact; without it the criterion is `unmeasured`, so the nightly
-scorecard keeps the claim blocked until a report is supplied; follow-up, owner decision: let the
-scorecard job read the latest `ci-history` artifact, which needs `actions: read` on that job and a
-change to the nightly workflow test; a workflow missing from the report, or with a null p95, also
-makes the criterion unmeasured). D7 `slo_alerts_missing` compares the
+`--ci-history`. The nightly workflow gets the report from its `scorecard-inputs` job, the only job
+with `actions: read` (a fresh 30-day collection through GET-only `gh api`); without a report, or with
+a baselined workflow missing from it or with a null p95, the criterion is `unmeasured`. P5 and P6
+(`consumer_decoder_job_green`, `ops_consumer_decoder_job_green`) read the report of the latest
+`consumer-decoders.yml` run (`--consumers`): green only when every decoder case of that consumer
+decoded, so a tracked known gap counts as not green. D7 `slo_alerts_missing` compares the
 burn-rate alert names promised in `docs/reference/slo.md` with the `alert:` names in
 `deploy/monitoring/alerts.yml` (0 required). D6 also checks that the relative perf baselines are
 enabled in `ratchets/perf.json`. `ci_duration_workflows_baselined` remains an existence check for

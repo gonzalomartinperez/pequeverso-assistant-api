@@ -119,9 +119,13 @@ def test_nightly_workflow_is_pinned_least_privilege_and_secret_free() -> None:
     assert "secrets." not in text
     assert workflow["env"]["AI_PROVIDER"] == "fixture"
     assert workflow["env"]["ALLOW_PAID_AI"] == "false"
-    assert set(workflow["jobs"]) == {"nightly", "schemathesis"}
-    for each in workflow["jobs"].values():
-        assert each["permissions"] == {"contents": "read"}
+    assert set(workflow["jobs"]) == {"nightly", "schemathesis", "scorecard-inputs"}
+    for name, each in workflow["jobs"].items():
+        # Only the inputs job may read the Actions API, and only that.
+        expected = {"contents": "read"} | (
+            {"actions": "read"} if name == "scorecard-inputs" else {}
+        )
+        assert each["permissions"] == expected
         assert each["timeout-minutes"] <= 75
         for step in each["steps"]:
             if "uses" in step:
@@ -393,3 +397,47 @@ def test_ci_history_ratio_is_unmeasured_when_any_baselined_workflow_is_missing(
     assert scorecard.ci_history_ratio(both) is None
     both["workflows"]["nightly"]["duration_p95_seconds"] = 100.0
     assert scorecard.ci_history_ratio(both) == 0.9
+
+
+def test_consumer_green_reads_the_decoder_report() -> None:
+    report = {
+        "outcomes": [
+            {"consumer": "storefront", "case": "a", "status": "ok"},
+            {"consumer": "storefront", "case": "b", "status": "known-gap"},
+            {"consumer": "backoffice", "case": "c", "status": "ok"},
+        ]
+    }
+    assert scorecard.consumer_green(report, "storefront") == 0.0  # a tracked gap is not green
+    assert scorecard.consumer_green(report, "backoffice") == 1.0
+    assert scorecard.consumer_green(report, "unknown") is None
+    assert scorecard.consumer_green(None, "storefront") is None
+
+
+def test_p5_and_p6_become_measured_with_a_consumer_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    report = {
+        "outcomes": [
+            {"consumer": "storefront", "case": "a", "status": "ok"},
+            {"consumer": "backoffice", "case": "c", "status": "failed"},
+        ]
+    }
+    by_name = {m.name: m for m in scorecard.axis_metrics(None, report)}
+    assert by_name["consumer_decoder_job_green"].status == "ok"
+    assert by_name["ops_consumer_decoder_job_green"].status == "regressed"
+    assert {m.name: m for m in scorecard.axis_metrics()}["consumer_decoder_job_green"].status == (
+        "unmeasured"
+    )
+
+
+def test_nightly_passes_the_inputs_job_artifacts_to_the_scorecard() -> None:
+    import yaml
+
+    text = (scorecard.ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
+    jobs = yaml.safe_load(text)["jobs"]
+    assert jobs["nightly"]["needs"] == "scorecard-inputs"
+    assert "--ci-history" in text and "--consumers" in text
+    inputs = "\\n".join(step.get("run", "") for step in jobs["scorecard-inputs"]["steps"])
+    assert "scripts.ci_history collect" in inputs and "consumer-decoders.yml" in inputs
+    assert all(step.get("continue-on-error") for step in jobs["scorecard-inputs"]["steps"][1:3])

@@ -292,6 +292,21 @@ def _slo_alerts_missing() -> float | None:
     return float(len(promised - defined)) if promised else None
 
 
+def consumer_green(report: dict[str, Any] | None, consumer: str) -> float | None:
+    """1.0 when every decoder case of the consumer decoded (`ok`), 0.0 otherwise, None if unknown.
+
+    A tracked `known-gap` counts as not green: it is visible and honest, never a pass.
+    """
+    if report is None:
+        return None
+    statuses = [
+        o.get("status") for o in report.get("outcomes", []) if o.get("consumer") == consumer
+    ]
+    if not statuses:
+        return None
+    return 1.0 if all(status == "ok" for status in statuses) else 0.0
+
+
 def _ci_budget_factor() -> float | None:
     data = _ratchet("ci-duration.json")
     return None if data is None else float(data.get("budget_factor", 1.25))
@@ -336,7 +351,9 @@ def _check_status(command: list[str]) -> float | None:
     return float(done.returncode != 0)
 
 
-def axis_metrics(ci_history: dict[str, Any] | None = None) -> list[Metric]:
+def axis_metrics(
+    ci_history: dict[str, Any] | None = None, consumers: dict[str, Any] | None = None
+) -> list[Metric]:
     """Real inputs for the axes beyond the original five, or an explicit `unmeasured` marker.
 
     A `None` value means no automatic input exists yet; it can never pass, and it blocks any
@@ -397,15 +414,20 @@ def axis_metrics(ci_history: dict[str, Any] | None = None) -> list[Metric]:
             "contracts/export.py",
         ),
         Metric(
-            "consumer_decoder_job_green", "P5", None, 1.0, "min", "unmeasured: job not yet present"
+            "consumer_decoder_job_green",
+            "P5",
+            consumer_green(consumers, "storefront"),
+            1.0,
+            "min",
+            "consumer-decoders.yml report (--consumers)",
         ),
         Metric(
             "ops_consumer_decoder_job_green",
             "P6",
-            None,
+            consumer_green(consumers, "backoffice"),
             1.0,
             "min",
-            "unmeasured: job not yet present",
+            "consumer-decoders.yml report (--consumers)",
         ),
     ]
 
@@ -474,6 +496,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--golden", type=Path, help="evals.runner golden replay report")
     parser.add_argument("--load", type=Path, help="tests.load.sse_load report")
     parser.add_argument("--ci-history", type=Path, help="scripts.ci_history collect report (D4)")
+    parser.add_argument(
+        "--consumers", type=Path, help="tests/js/consumer-decoders.mts report (P5 and P6)"
+    )
     parser.add_argument("--generated-at", default="", help="timestamp to record (ISO 8601)")
     parser.add_argument("--out", type=Path, default=Path("scorecard.json"))
     parser.add_argument("--skip-static", action="store_true", help="skip the working-tree metrics")
@@ -485,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
         *load_metrics(_read(args.load)),
         *mutation_metrics(),
         *([] if args.skip_static else retrieval_metrics()),
-        *([] if args.skip_static else axis_metrics(_read(args.ci_history))),
+        *([] if args.skip_static else axis_metrics(_read(args.ci_history), _read(args.consumers))),
     ]
     document = build(metrics, _revision(), args.generated_at)
     # A requested input that was not produced or is unusable (a crashed step, no branch data, no
