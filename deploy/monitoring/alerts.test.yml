@@ -3,7 +3,7 @@ rule_files:
   - alerts.yml
 evaluation_interval: 30s
 tests:
-  - name: healthy streaming and readiness raise nothing
+  - name: healthy streaming and readiness raise nothing (checked while the series are live)
     interval: 30s
     input_series:
       - series: 'up{job="pequeverso-assistant-api"}'
@@ -11,77 +11,83 @@ tests:
       - series: 'pequeverso_ready{job="pequeverso-assistant-api"}'
         values: "1x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
-        values: "0+10x60"
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
-        values: "0+10x60"
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
-        values: "0+10x60"
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
     alert_rule_test:
       - eval_time: 55m
         alertname: PequeversoApiStreamingTtfeSlow
@@ -96,39 +102,104 @@ tests:
         alertname: PequeversoApiAvailabilityBurnFast
         exp_alerts: []
     promql_expr_test:
+      # Proves the series are live and well under each objective (a stale series would return nothing).
       - expr: pequeverso:sse_first_event_seconds:p95_5m < bool 0.1
-        eval_time: 30m
+        eval_time: 55m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: pequeverso:sse_first_delta_seconds:p95_5m < bool 0.1
+        eval_time: 55m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: pequeverso:sse_event_gap_seconds:p95_5m < bool 0.1
+        eval_time: 55m
         exp_samples:
           - labels: '{}'
             value: 1
 
-  - name: slow first event fires only after ten minutes of breach
+  - name: slow ttfe fires only after ten minutes of breach
     interval: 30s
     input_series:
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
-        values: "0+0x60"
+        values: "0x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
-        values: "0+10x60"
+        values: "0+10x120"
       - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
-        values: "0+10x60"
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
     alert_rule_test:
       - eval_time: 8m
         alertname: PequeversoApiStreamingTtfeSlow
@@ -142,6 +213,313 @@ tests:
             exp_annotations:
               summary: p95 time to first SSE event above 1.5 seconds
               description: SLO-TTFE in docs/reference/slo.md; computed from pequeverso_sse_first_event_seconds.
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfdSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts: []
+
+  - name: slow ttfd fires only after ten minutes of breach
+    interval: 30s
+    input_series:
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PequeversoApiStreamingTtfdSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfdSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: SLO-TTFD
+            exp_annotations:
+              summary: p95 time to first visible text delta above 2.5 seconds
+              description: SLO-TTFD in docs/reference/slo.md; computed from pequeverso_sse_first_delta_seconds.
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts: []
+
+  - name: slow gap fires only after ten minutes of breach
+    interval: 30s
+    input_series:
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_event_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_first_delta_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x120"
+      - series: 'pequeverso_sse_event_gap_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0+10x120"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: SLO-GAP
+            exp_annotations:
+              summary: p95 gap between consecutive SSE events above 0.5 seconds
+              description: SLO-GAP in docs/reference/slo.md; computed from pequeverso_sse_event_gap_seconds.
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfdSlow
+        exp_alerts: []
+
+  - name: one slow stream is below the minimum traffic floor and does not page
+    interval: 30s
+    input_series:
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_event_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_first_delta_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0x120"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0x40 1x80"
+      - series: 'pequeverso_sse_event_gap_seconds_count{job="pequeverso-assistant-api"}'
+        values: "0x40 1x80"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfdSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts: []
+    promql_expr_test:
+      # The percentile alone is above the objective; only the traffic guard keeps the alert silent.
+      - expr: pequeverso:sse_first_event_seconds:p95_5m > bool 1.5
+        eval_time: 22m
+        exp_samples:
+          - labels: '{}'
+            value: 1
 
   - name: failed scrape raises the scrape alert and keeps the latency alerts silent
     interval: 30s
@@ -160,6 +538,9 @@ tests:
               description: Check the private network, configured bearer, explicit observability flag and process.
       - eval_time: 10m
         alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PequeversoApiStreamingTtfdSlow
         exp_alerts: []
       - eval_time: 10m
         alertname: PequeversoApiStreamingGapSlow

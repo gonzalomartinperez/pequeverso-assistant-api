@@ -51,6 +51,9 @@ it with the measured VPS baseline.
   `pequeverso:sse_*:p95_5m`). The nightly SSE load run against the fixture provider (12 streams,
   900 s) and the live golden lane still assert the same numbers before release. The histograms are
   measured at the API; client-perceived latency through the proxy stays a `vps-ops` collector concern.
+  Streams that never emit a frame are censored (they appear in the error and run-outcome SLIs, not
+  here), and a slow client's backpressure inflates gaps. The alerts need at least 0.02 streams per
+  second (about six in five minutes) so one slow stream cannot page.
 
 ## Error budgets
 

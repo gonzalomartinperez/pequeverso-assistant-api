@@ -45,7 +45,7 @@ def test_burn_rate_alerts_use_standard_multi_window_thresholds() -> None:
 def test_streaming_alerts_use_exported_metric_names() -> None:
     telemetry = (ROOT / "app/adapters/observability/telemetry.py").read_text(encoding="utf-8")
     alerts = (ROOT / "deploy/monitoring/alerts.yml").read_text(encoding="utf-8")
-    used = set(re.findall(r"pequeverso_sse_\w+?(?=_bucket|\W)", alerts))
+    used = set(re.findall(r"pequeverso_sse_\w+?(?=_bucket|_count|\W)", alerts))
     assert used == {
         "pequeverso_sse_first_event_seconds",
         "pequeverso_sse_first_delta_seconds",

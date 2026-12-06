@@ -163,3 +163,63 @@ def test_real_http_exports_lazy_router_templates_and_private_parents(tmp_path):
         collector.server_close()
         collector_thread.join(5)
     assert not thread.is_alive() and not collector_thread.is_alive()
+
+
+def _timer():
+    from app.adapters.observability.telemetry import RuntimeTelemetry, _StreamTimer
+    from tests.support import FixedClock
+
+    async def ready() -> bool:
+        return True
+
+    async def window():
+        raise AssertionError("not used")
+
+    telemetry = RuntimeTelemetry(
+        clock=FixedClock(),
+        started_at=FixedClock().now(),
+        synthetic=True,
+        revision=None,
+        ready=ready,
+        active_runs=lambda: 0,
+        max_runs=1,
+        run_window=window,
+    )
+    return telemetry, _StreamTimer(telemetry, time.monotonic())
+
+
+def _count(telemetry, name: str) -> float:
+    return next(
+        sample.value
+        for metric in telemetry.registry.collect()
+        for sample in metric.samples
+        if sample.name == f"pequeverso_sse_{name}_seconds_count"
+    )
+
+
+def test_stream_timer_skips_heartbeats_and_counts_frames() -> None:
+    telemetry, timer = _timer()
+    timer.observe_start([(b"content-type", b"text/event-stream; charset=utf-8")])
+    timer.observe_body(b": keep-alive\n\n")
+    assert _count(telemetry, "first_event") == 0
+    timer.observe_body(b"id: 0\nevent: run.started\ndata: {}\n\n")
+    timer.observe_body(b"id: 1\nevent: run.completed\ndata: {}\n\n")
+    assert _count(telemetry, "first_event") == 1
+    assert _count(telemetry, "event_gap") == 1
+    assert _count(telemetry, "first_delta") == 0  # no delta frame: censored, not zero
+
+
+def test_stream_timer_observes_first_delta_once_and_ignores_other_content() -> None:
+    telemetry, timer = _timer()
+    timer.observe_start([(b"content-type", b"text/event-stream")])
+    for _ in range(2):
+        timer.observe_body(b"id: 2\nevent: message.delta\ndata: {}\n\n")
+    assert _count(telemetry, "first_delta") == 1
+    other_telemetry, other = _timer()
+    other.observe_start([(b"content-type", b"application/json")])
+    other.observe_body(b"id: 0\nevent: message.delta\ndata: {}\n\n")
+    assert _count(other_telemetry, "first_event") == 0
+    _, broken = _timer()
+    broken.observe_start([(b"content-type", b"text/event-stream")])
+    broken.observe_body(None)  # type: ignore[arg-type]
+    assert broken.active is False

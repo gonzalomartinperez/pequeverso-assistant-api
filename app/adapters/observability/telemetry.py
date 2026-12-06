@@ -425,6 +425,20 @@ class _StreamTimer:
         self.last: float | None = None
         self.delta_seen = False
 
+    def observe_start(self, headers: Iterable[tuple[bytes, bytes]]) -> None:
+        """Never let measurement break a response."""
+        try:
+            self.start(headers)
+        except Exception:  # broad catch: telemetry must not affect the response
+            self.active = False
+
+    def observe_body(self, chunk: bytes) -> None:
+        """Never let measurement break a response."""
+        try:
+            self.body(chunk)
+        except Exception:  # broad catch: telemetry must not affect the response
+            self.active = False
+
     def start(self, headers: Iterable[tuple[bytes, bytes]]) -> None:
         self.active = any(
             name.lower() == b"content-type" and value.lower().startswith(SSE_MEDIA_TYPE)
@@ -489,9 +503,9 @@ class TelemetryMiddleware:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"] if 100 <= message["status"] <= 599 else 500
-                stream.start(message.get("headers", []))
+                stream.observe_start(message.get("headers", []))
             elif message["type"] == "http.response.body":
-                stream.body(message.get("body", b""))
+                stream.observe_body(message.get("body", b""))
             await send(message)
 
         try:
