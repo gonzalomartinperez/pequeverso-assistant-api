@@ -62,9 +62,23 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           mkdir -p "$RUNNER_TEMP/inputs"
-          run_id="$(gh run list --repo "$REPO" --workflow consumer-decoders.yml --status completed --limit 1 --json databaseId --jq '.[0].databaseId')"
+          # Only develop runs from push or schedule (never a fork or PR run); red runs are kept so a
+          # failing decoder run is not hidden.
+          run_id="$(gh run list --repo "$REPO" --workflow consumer-decoders.yml --branch develop \
+            --limit 30 --json databaseId,conclusion,event,headBranch \
+            --jq '[.[] | select(.headBranch == "develop" and (.event == "push" or .event == "schedule") and (.conclusion == "success" or .conclusion == "failure"))] | first.databaseId // empty')"
           test -n "$run_id"
-          gh run download "$run_id" --repo "$REPO" --name consumer-decoders --dir "$RUNNER_TEMP/inputs"
+          raw="$RUNNER_TEMP/consumers-raw"
+          mkdir -p "$raw"
+          gh run download "$run_id" --repo "$REPO" --name consumer-decoders --dir "$raw"
+          # The artifact is untrusted input: copy only the one expected regular file, size capped,
+          # into the inputs directory (it can never overwrite ci-history.json).
+          report="$raw/consumer-decoders.json"
+          if [ -f "$report" ] && [ ! -L "$report" ] && [ "$(stat -c %s "$report")" -le 1048576 ]; then
+            cp "$report" "$RUNNER_TEMP/inputs/consumer-decoders.json"
+          else
+            echo "::warning title=scorecard inputs::consumer-decoders.json missing or unexpected; P5 and P6 stay unmeasured"
+          fi
       - name: Upload the inputs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

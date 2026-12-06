@@ -293,16 +293,22 @@ def _slo_alerts_missing() -> float | None:
 
 
 def consumer_green(report: dict[str, Any] | None, consumer: str) -> float | None:
-    """1.0 when every decoder case of the consumer decoded (`ok`), 0.0 otherwise, None if unknown.
+    """1.0 when every decoder case of the consumer decoded (`ok`), 0.0 when one failed.
 
-    A tracked `known-gap` counts as not green: it is visible and honest, never a pass.
+    The report is untrusted input: any malformed shape, a tracked `known-gap` or an unknown status
+    makes the criterion unmeasured (it can never pass, and it blocks the M6 claim) rather than a
+    regression that fails the nightly or a crash.
     """
-    if report is None:
+    outcomes = report.get("outcomes") if isinstance(report, dict) else None
+    if not isinstance(outcomes, list):
         return None
-    statuses = [
-        o.get("status") for o in report.get("outcomes", []) if o.get("consumer") == consumer
-    ]
-    if not statuses:
+    statuses = []
+    for item in outcomes:
+        if not isinstance(item, dict):
+            return None
+        if item.get("consumer") == consumer:
+            statuses.append(item.get("status"))
+    if not statuses or any(status not in {"ok", "failed"} for status in statuses):
         return None
     return 1.0 if all(status == "ok" for status in statuses) else 0.0
 
@@ -312,19 +318,31 @@ def _ci_budget_factor() -> float | None:
     return None if data is None else float(data.get("budget_factor", 1.25))
 
 
+def _number(value: object) -> float | None:
+    """Return a positive real number from untrusted JSON (booleans and strings are not numbers)."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        return None
+    return float(value)
+
+
 def ci_history_ratio(report: dict[str, Any] | None) -> float | None:
-    """Worst current-to-baseline p95 ratio over the baselined workflows of a ci-history report."""
+    """Worst current-to-baseline p95 ratio over the baselined workflows of a ci-history report.
+
+    Unmeasured (None) for a missing or malformed report, a baselined workflow absent from it or with
+    a missing, non-numeric or non-positive p95, and a baseline that is not a positive number.
+    """
     baseline = _ratchet("ci-duration.json")
-    if report is None or baseline is None:
+    workflows = report.get("workflows") if isinstance(report, dict) else None
+    if baseline is None or not isinstance(workflows, dict):
         return None
     ratios = []
     for name, base in baseline.get("workflows", {}).items():
-        current = report.get("workflows", {}).get(name, {}).get("duration_p95_seconds")
-        reference = base.get("duration_p95_seconds")
-        # A baselined workflow without a current p95 (or a zero baseline) is unmeasured, never a pass.
-        if current is None or not reference:
+        entry = workflows.get(name)
+        current = _number(entry.get("duration_p95_seconds")) if isinstance(entry, dict) else None
+        reference = _number(base.get("duration_p95_seconds")) if isinstance(base, dict) else None
+        if current is None or reference is None:
             return None
-        ratios.append(float(current) / float(reference))
+        ratios.append(current / reference)
     return round(max(ratios), 4) if ratios else None
 
 
