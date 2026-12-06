@@ -93,6 +93,7 @@ class ChatLimits:
     max_input_tokens: int
     max_output_tokens: int
     extra_forbidden_terms: tuple[str, ...] = ()
+    protected_grams: frozenset[tuple[str, ...]] = frozenset()
 
 
 # --- run events (presentation maps them to the SSE contract) ------------------------------------
@@ -250,6 +251,7 @@ class _ModelRun(Run):
             self._active.catalog,
             self._active.price_status(service.clock.now()),
             service.limits.extra_forbidden_terms,
+            service.limits.protected_grams,
         )
         return self._tracked(
             self._prefix.feed(event.text, self._active.catalog, rules, self._web_evidence)
@@ -328,7 +330,10 @@ class _ModelRun(Run):
         service = self._service
         price_status = self._active.price_status(service.clock.now())
         rules = answer_rules(
-            self._active.catalog, price_status, service.limits.extra_forbidden_terms
+            self._active.catalog,
+            price_status,
+            service.limits.extra_forbidden_terms,
+            service.limits.protected_grams,
         )
         return finalize(
             event.draft,

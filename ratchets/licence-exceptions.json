@@ -1,0 +1,12 @@
+{
+  "_comment": "Package-specific copyleft licence exceptions (ADR-0015). A package that declares a copyleft licence family and is not listed here with that exact family fails scripts/licence_check.py. Adding an entry needs an ADR amendment.",
+  "exceptions": {
+    "psycopg": {"families": ["LGPL-3.0"], "scope": "runtime"},
+    "psycopg-binary": {"families": ["LGPL-3.0"], "scope": "runtime"},
+    "psycopg-pool": {"families": ["LGPL-3.0"], "scope": "runtime"},
+    "hypothesis": {"families": ["MPL-2.0"], "scope": "dev"},
+    "certifi": {"families": ["MPL-2.0"], "scope": "runtime"},
+    "orjson": {"families": ["MPL-2.0"], "scope": "runtime"},
+    "pathspec": {"families": ["MPL-2.0"], "scope": "dev"}
+  }
+}

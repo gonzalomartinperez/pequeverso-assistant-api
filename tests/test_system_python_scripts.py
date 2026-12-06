@@ -20,6 +20,7 @@ SYSTEM_PYTHON_SCRIPTS = (
     "scripts/postgres_fixture_identity.py",
     "scripts/container_fixture_probe.py",
     "scripts/release_notes.py",
+    "scripts/ci_history.py",
 )
 
 

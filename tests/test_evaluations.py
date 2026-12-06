@@ -108,3 +108,49 @@ def test_english_cases_get_a_spanish_reply_in_fixture_mode() -> None:
     assert {c["id"] for c in native} == NATIVE_ENGLISH
     assert all("language.reply" in c["assertions"] for c in native)
     assert all(c["response_language"] in ("es", "unsupported") for c in native)
+
+
+# --- price clock is catalog-relative, never host time --------------------------------------------
+
+
+def _frozen_host(monkeypatch, year: int) -> None:
+    from datetime import UTC, datetime
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):  # type: ignore[no-untyped-def]
+            return datetime(year, 6, 1, tzinfo=UTC)
+
+    monkeypatch.setattr(evaluate_conversations, "datetime", Frozen)
+
+
+def test_same_fresh_and_stale_pair_gives_identical_verdicts_under_two_host_dates(
+    monkeypatch,
+) -> None:
+    # Guards the evaluate_conversations clock only: the host date is frozen inside that module, so
+    # a host-time read there would change the verdicts. Other lanes share EvalClock.
+    from fastapi.testclient import TestClient
+
+    from app.bootstrap.container import create_app
+    from app.domain.catalog import PriceStatus
+
+    def verdicts() -> list[tuple[str, PriceStatus]]:
+        out = []
+        for offset in (0, 30):
+            clock = evaluate_conversations.EvalClock(offset)
+            app = create_app(_settings(), provider=None, clock=clock)
+            with TestClient(app):
+                out.append(
+                    (
+                        clock.now().isoformat(),
+                        evaluate_conversations.active_price_status(app, clock),
+                    )
+                )
+        return out
+
+    _frozen_host(monkeypatch, 2026)
+    first = verdicts()
+    _frozen_host(monkeypatch, 2031)
+    second = verdicts()
+    assert first == second
+    assert [status for _, status in first] == [PriceStatus.VERIFIED, PriceStatus.UNVERIFIED]

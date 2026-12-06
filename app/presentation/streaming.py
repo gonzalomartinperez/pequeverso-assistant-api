@@ -20,6 +20,7 @@ from app.application.chat import (
 )
 from app.domain.errors import RETRYABLE, FailureCode
 from app.presentation.events import (
+    WIRE_EVENT_TYPES,
     MessageCompletedEvent,
     MessageDeltaEvent,
     RunCancelledEvent,
@@ -76,6 +77,8 @@ STREAM_FAILURES = frozenset(
 
 def encode(event: StreamEvent) -> bytes:
     """Encode a wire event as an SSE frame with an ID, type, and JSON data."""
+    if not isinstance(event, WIRE_EVENT_TYPES):
+        raise TypeError(f"not a wire event: {type(event).__name__}")
     # `sources_found` is omitted, not null, when unknown; other events keep their explicit nulls.
     data = event.model_dump_json(exclude_none=event.type == "run.progress")
     return f"id: {event.sequence}\nevent: {event.type}\ndata: {data}\n\n".encode()

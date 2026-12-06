@@ -25,7 +25,7 @@ from app.adapters.providers.openai_embeddings import FixtureHashEmbeddings, Open
 from app.adapters.providers.openai_provider import OpenAIResponsesProvider
 from app.adapters.sqlite.database import SCHEMA_LEVEL as SQLITE_SCHEMA_LEVEL
 from app.ai.composer import ComposerSettings, GroundedComposer
-from app.ai.prompt import PROMPT_VERSION
+from app.ai.prompt import INSTRUCTIONS, PROMPT_VERSION
 from app.application.catalog import CatalogService
 from app.application.chat import ChatLimits, ChatService
 from app.application.embedding_budget import SharedEmbeddingAccounting
@@ -42,6 +42,7 @@ from app.bootstrap.persistence import build_persistence
 from app.bootstrap.provider_transport import close_owned_provider, provider_http_client
 from app.bootstrap.routes import build_http_app
 from app.bootstrap.wiring import ProviderResource, Wiring
+from app.domain.answer_policy import word_grams
 from app.domain.budget import BudgetPolicy, Pricing, to_micro
 from app.presentation.streaming import ResponseCleanups
 
@@ -234,6 +235,7 @@ def _chat_limits(settings: Settings) -> ChatLimits:
         run_timeout=timedelta(seconds=settings.run_timeout_seconds),
         max_input_tokens=settings.max_input_tokens,
         max_output_tokens=settings.max_output_tokens,
+        protected_grams=word_grams(INSTRUCTIONS),
     )
 
 
