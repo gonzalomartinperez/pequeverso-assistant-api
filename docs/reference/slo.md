@@ -19,9 +19,9 @@ constants of `tests/load/sse_load.py`; metric names in `app/adapters/observabili
 | `SLO-AVAIL` | Fraction of 30 s samples in which the API is scraped and `pequeverso_ready` is 1 | 99.5% | no (no collector) |
 | `SLO-ERRORS` | Fraction of completed HTTP requests whose `status_class` is not `5xx` | 99.5% (same bound as the load gate "error and premature close < 0.5%") | load harness only |
 | `SLO-LATENCY` | p95 of `pequeverso_http_request_duration_seconds` on non-LLM routes | p95 at most 0.5 s | no |
-| `SLO-TTFE` | Time to first SSE event, p95 | below 1.5 s | nightly load gate, fixtures |
-| `SLO-TTFD` | Time to first visible text delta, p95 | below 2.5 s | nightly load gate, fixtures |
-| `SLO-GAP` | Gap between consecutive SSE events, p95 | below 0.5 s | nightly load gate, fixtures |
+| `SLO-TTFE` | Time to first SSE event, p95 | below 1.5 s | runtime histogram `pequeverso_sse_first_event_seconds`, nightly load gate |
+| `SLO-TTFD` | Time to first visible text delta, p95 | below 2.5 s | runtime histogram `pequeverso_sse_first_delta_seconds`, nightly load gate |
+| `SLO-GAP` | Gap between consecutive SSE events, p95 | below 0.5 s | runtime histogram `pequeverso_sse_event_gap_seconds`, nightly load gate |
 
 `SLO-LATENCY` is the only objective without a declared number in the plan (the roadmap only says
 "non-LLM p95"). 0.5 s is a proposal: it is a bucket boundary of the existing histogram
@@ -41,9 +41,16 @@ it with the measured VPS baseline.
   `POST /api/v1/messages` streams the model answer, and its histogram covers the whole stream
   lifetime, so it is excluded. Private `/internal/*` routes are excluded in practice by the
   scrape bearer, and the `unmatched` route label should be inspected before trusting the number.
-- **Streaming (TTFE, TTFD, gap).** Not exported as runtime metrics. They are asserted by the
-  nightly SSE load run against the fixture provider (12 streams, 900 s) and by the live golden
-  lane. A production SLI needs client-side or collector measurement owned by `vps-ops`.
+- **Streaming (TTFE, TTFD, gap).** Exported as content-free runtime histograms by the telemetry
+  middleware, which times SSE frames from the response byte stream (no ids, text or payload is
+  read or stored; heartbeat comments are excluded): `pequeverso_sse_first_event_seconds` (request
+  start to the first frame), `pequeverso_sse_first_delta_seconds` (to the first `message.delta`)
+  and `pequeverso_sse_event_gap_seconds` (between consecutive frames). Buckets include 0.5, 1.5
+  and 2.5 s so the objectives are evaluated exactly. p95 is
+  `histogram_quantile(0.95, sum by (le) (rate(<metric>_bucket[5m])))` (recording rules
+  `pequeverso:sse_*:p95_5m`). The nightly SSE load run against the fixture provider (12 streams,
+  900 s) and the live golden lane still assert the same numbers before release. The histograms are
+  measured at the API; client-perceived latency through the proxy stays a `vps-ops` collector concern.
 
 ## Error budgets
 
@@ -68,8 +75,11 @@ carries an `slo` label naming the objective above, and
 | `PequeversoApiAvailabilityBurnSlow` | 6 h and 30 m above 6x | warning | `SLO-AVAIL` |
 | `PequeversoApiErrorBudgetBurnFast` | 1 h and 5 m above 14.4x | critical | `SLO-ERRORS` |
 | `PequeversoApiErrorBudgetBurnSlow` | 6 h and 30 m above 6x | warning | `SLO-ERRORS` |
+| `PequeversoApiStreamingTtfeSlow` | p95 above 1.5 s for 10 m | warning | `SLO-TTFE` |
+| `PequeversoApiStreamingTtfdSlow` | p95 above 2.5 s for 10 m | warning | `SLO-TTFD` |
+| `PequeversoApiStreamingGapSlow` | p95 above 0.5 s for 10 m | warning | `SLO-GAP` |
 
 The earlier single-window alerts (`PequeversoApiNotReady`, `PequeversoApiHttpErrors`) stay as
-fast symptoms. Rules are validated with `promtool check rules` using the digest-pinned image in
+fast symptoms. Rules are validated with `promtool check rules` and unit-tested with `promtool test rules deploy/monitoring/alerts.test.yml` (healthy, failed scrape, slow stream, availability burn and recovery) using the digest-pinned image in
 `.github/workflows/release-candidate.yml` (job `monitoring`). Routing severities to a pager and
 the real Prometheus are `vps-ops` work; this repository only ships the rule proposals.

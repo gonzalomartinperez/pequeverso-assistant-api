@@ -29,7 +29,7 @@ from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, gene
 from app.application.telemetry import RuntimeResources, TelemetrySnapshot
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Iterable, Sequence
     from datetime import datetime
 
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -44,6 +44,10 @@ PRIVATE_PATHS = frozenset(
 TRACEPARENT = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")
 METHODS = frozenset({"GET", "POST", "DELETE", "PUT", "PATCH", "HEAD", "OPTIONS"})
 BUCKETS = (0.01, 0.05, 0.1, 0.5, 1, 5, 15, 30, 60, 120)
+# Streaming SLIs (docs/reference/slo.md): the 0.5, 1.5 and 2.5 s objectives are bucket bounds.
+STREAM_BUCKETS = (0.05, 0.1, 0.25, 0.5, 1, 1.5, 2.5, 5, 10, 30, 60)
+SSE_MEDIA_TYPE = b"text/event-stream"
+SSE_DELTA_MARK = b"\nevent: message.delta\n"
 
 
 def _integer_file(path: str) -> int | None:
@@ -240,6 +244,24 @@ class RuntimeTelemetry:
             buckets=BUCKETS,
             registry=self.registry,
         )
+        self.first_event = Histogram(
+            "pequeverso_sse_first_event_seconds",
+            "Seconds from request start to the first SSE event frame (TTFE).",
+            buckets=STREAM_BUCKETS,
+            registry=self.registry,
+        )
+        self.first_delta = Histogram(
+            "pequeverso_sse_first_delta_seconds",
+            "Seconds from request start to the first message.delta frame (TTFD).",
+            buckets=STREAM_BUCKETS,
+            registry=self.registry,
+        )
+        self.event_gap = Histogram(
+            "pequeverso_sse_event_gap_seconds",
+            "Seconds between consecutive SSE event frames, keep-alive comments excluded.",
+            buckets=STREAM_BUCKETS,
+            registry=self.registry,
+        )
         self.gauges = {
             name: Gauge(f"pequeverso_{name}", description, registry=self.registry)
             for name, description in {
@@ -393,6 +415,37 @@ class RuntimeTelemetry:
             self.trace_provider.shutdown()
 
 
+class _StreamTimer:
+    """Time SSE frames from the byte stream only: no payload, id or text is stored."""
+
+    def __init__(self, telemetry: RuntimeTelemetry, started: float) -> None:
+        self.telemetry = telemetry
+        self.started = started
+        self.active = False
+        self.last: float | None = None
+        self.delta_seen = False
+
+    def start(self, headers: Iterable[tuple[bytes, bytes]]) -> None:
+        self.active = any(
+            name.lower() == b"content-type" and value.lower().startswith(SSE_MEDIA_TYPE)
+            for name, value in headers
+        )
+
+    def body(self, chunk: bytes) -> None:
+        # Heartbeats are SSE comments; every real frame starts with an `id:` line.
+        if not self.active or not chunk.startswith(b"id: "):
+            return
+        now = time.monotonic()
+        if self.last is None:
+            self.telemetry.first_event.observe(max(0.0, now - self.started))
+        else:
+            self.telemetry.event_gap.observe(max(0.0, now - self.last))
+        self.last = now
+        if not self.delta_seen and SSE_DELTA_MARK in chunk:
+            self.delta_seen = True
+            self.telemetry.first_delta.observe(max(0.0, now - self.started))
+
+
 class TelemetryMiddleware:
     """Pure ASGI: stream lifetime, optional authenticated private traceparent only; no body."""
 
@@ -430,10 +483,15 @@ class TelemetryMiddleware:
         span = self.telemetry.begin(method, context)
         status = 0
 
+        stream = _StreamTimer(self.telemetry, started)
+
         async def capture_status(message: Message) -> None:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"] if 100 <= message["status"] <= 599 else 500
+                stream.start(message.get("headers", []))
+            elif message["type"] == "http.response.body":
+                stream.body(message.get("body", b""))
             await send(message)
 
         try:

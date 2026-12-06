@@ -96,6 +96,17 @@ def test_real_http_exports_lazy_router_templates_and_private_parents(tmp_path):
                 "unmatched",
             ):
                 assert f'route="{route}"' in metrics
+            for name in ("first_event", "first_delta"):
+                assert f"pequeverso_sse_{name}_seconds_count 1.0" in metrics
+            gap_count = float(
+                next(
+                    line.split()[-1]
+                    for line in metrics.splitlines()
+                    if line.startswith("pequeverso_sse_event_gap_seconds_count")
+                )
+            )
+            assert gap_count == len(events) - 1 > 0
+            assert run_id not in metrics
             expected_names = {
                 "GET /health/live",
                 "GET /health/ready",

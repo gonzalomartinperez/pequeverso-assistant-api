@@ -1,0 +1,189 @@
+# Unit tests for alerts.yml: `promtool test rules alerts.test.yml` (CI job "Alert rules (promtool)").
+rule_files:
+  - alerts.yml
+evaluation_interval: 30s
+tests:
+  - name: healthy streaming and readiness raise nothing
+    interval: 30s
+    input_series:
+      - series: 'up{job="pequeverso-assistant-api"}'
+        values: "1x120"
+      - series: 'pequeverso_ready{job="pequeverso-assistant-api"}'
+        values: "1x120"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x60"
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: PequeversoApiStreamingTtfdSlow
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: PequeversoApiAvailabilityBurnFast
+        exp_alerts: []
+    promql_expr_test:
+      - expr: pequeverso:sse_first_event_seconds:p95_5m < bool 0.1
+        eval_time: 30m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+
+  - name: slow first event fires only after ten minutes of breach
+    interval: 30s
+    input_series:
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.05"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.1"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.25"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="0.5"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="1.5"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="2.5"}'
+        values: "0+0x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="5"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="10"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="30"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="60"}'
+        values: "0+10x60"
+      - series: 'pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api",le="+Inf"}'
+        values: "0+10x60"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: SLO-TTFE
+            exp_annotations:
+              summary: p95 time to first SSE event above 1.5 seconds
+              description: SLO-TTFE in docs/reference/slo.md; computed from pequeverso_sse_first_event_seconds.
+
+  - name: failed scrape raises the scrape alert and keeps the latency alerts silent
+    interval: 30s
+    input_series:
+      - series: 'up{job="pequeverso-assistant-api"}'
+        values: "0x120"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PequeversoApiScrapeUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: pequeverso-assistant-api
+            exp_annotations:
+              summary: Pequeverso API private metrics cannot be scraped
+              description: Check the private network, configured bearer, explicit observability flag and process.
+      - eval_time: 10m
+        alertname: PequeversoApiStreamingTtfeSlow
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PequeversoApiStreamingGapSlow
+        exp_alerts: []
+
+  - name: availability burn fires while unavailable and recovers afterwards
+    interval: 30s
+    input_series:
+      # Not ready for the first 90 minutes (180 samples), ready afterwards.
+      - series: 'up{job="pequeverso-assistant-api"}'
+        values: "1x720"
+      - series: 'pequeverso_ready{job="pequeverso-assistant-api"}'
+        values: "0x180 1x540"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: PequeversoApiAvailabilityBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: SLO-AVAIL
+              job: pequeverso-assistant-api
+            exp_annotations:
+              summary: Availability error budget burning at more than 14.4x (about 2 percent of 30 days in 1 hour)
+              description: SLO-AVAIL in docs/reference/slo.md; 99.5 percent target, a proposal measured on fixtures only until the VPS exists.
+      - eval_time: 5h
+        alertname: PequeversoApiAvailabilityBurnFast
+        exp_alerts: []
