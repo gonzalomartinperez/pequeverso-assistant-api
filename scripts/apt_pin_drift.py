@@ -7,12 +7,15 @@ its `-security` pocket (read-only HTTP GETs), and reports every pin whose exact 
 available, together with the version that replaced it. It always exits 0 (it warns, it never blocks
 a merge), and prints GitHub `::warning` annotations so the owner hears before a pull request breaks.
 
+Only amd64 `main` is read, from the suite, `-updates` and `-security` pockets.
+
 Usage: `python3 -m scripts.apt_pin_drift` (CI) or `--packages FILE` to read local indexes.
 """
 
 from __future__ import annotations
 
 import argparse
+import http.client
 import lzma
 import re
 import sys
@@ -22,31 +25,51 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILE = ROOT / "infra" / "docker" / "app" / "Dockerfile"
+# amd64 only: the images are built for linux/amd64 (the runner and the VPS); an arm64 build would
+# need its own index. `main` component only: the pinned packages all live there.
 INDEXES = (
     "https://deb.debian.org/debian/dists/{suite}/main/binary-amd64/Packages.xz",
+    "https://deb.debian.org/debian/dists/{suite}-updates/main/binary-amd64/Packages.xz",
     "https://security.debian.org/debian-security/dists/{suite}-security/main/binary-amd64/Packages.xz",
 )
-PIN = re.compile(r"(?<![\w:+.=-])([a-z0-9][a-z0-9+.-]+)=([^\s\\&;]+)")
-SUITE = re.compile(r"^FROM\s+\S+-(bookworm|trixie|forky)\b", re.MULTILINE)
+MIN_PACKAGES = 1000  # a merged index smaller than this is a truncated or wrong download
+PIN = re.compile(r"(?<![\w:+.=-])([a-z0-9][a-z0-9+.-]+)=([^\s\\&;|]+)")
+SUITE = re.compile(r"[-:](bookworm|trixie|forky)\b")
+CUT = re.compile(r"&&|;|\|")
 
 
-def apt_install_blocks(dockerfile: str) -> list[str]:
-    """Return the text of every RUN instruction that installs packages with apt-get."""
-    text = dockerfile.replace("\\\n", " ")
-    return [line for line in text.splitlines() if "apt-get" in line and " install " in line]
-
-
-def pins(dockerfile: str) -> dict[str, str]:
-    """Map package name to its exact pinned version."""
-    found: dict[str, str] = {}
-    for block in apt_install_blocks(dockerfile):
-        install = block.split(" install ", 1)[1]
-        found.update(PIN.findall(install))
+def pins_by_suite(dockerfile: str) -> dict[str | None, dict[str, str]]:
+    """Map each FROM stage's Debian suite to the exact apt pins installed in that stage."""
+    found: dict[str | None, dict[str, str]] = {}
+    current: str | None = None
+    for line in dockerfile.replace("\\\n", " ").splitlines():
+        if line.upper().startswith("FROM "):
+            match = SUITE.search(line.split(" AS ")[0].split(" as ")[0])
+            current = match.group(1) if match else None
+            continue
+        if "apt-get" not in line or " install " not in line:
+            continue
+        # Pins end at the next shell operator; anything with a `$` is not an exact version.
+        install = CUT.split(line.split(" install ", 1)[1], maxsplit=1)[0]
+        for name, version in PIN.findall(install):
+            if "$" not in version:
+                found.setdefault(current, {})[name] = version
     return found
 
 
+def pins(dockerfile: str) -> dict[str, str]:
+    """Map package name to its exact pinned version, across every stage."""
+    merged: dict[str, str] = {}
+    for stage in pins_by_suite(dockerfile).values():
+        merged.update(stage)
+    return merged
+
+
 def suite(dockerfile: str) -> str | None:
-    match = SUITE.search(dockerfile)
+    """Return the Debian suite of the first FROM that names one."""
+    match = SUITE.search(
+        "\n".join(line for line in dockerfile.splitlines() if line.upper().startswith("FROM "))
+    )
     return match.group(1) if match else None
 
 
@@ -96,30 +119,41 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--packages", type=Path, action="append", help="local Packages index")
     args = parser.parse_args(argv)
     text = args.dockerfile.read_text(encoding="utf-8")
-    pinned = pins(text)
-    if not pinned:
+    by_suite = pins_by_suite(text)
+    pinned_total = sum(len(stage) for stage in by_suite.values())
+    if not pinned_total:
         print("::warning title=apt pins::no exact apt pins found; the check has nothing to do")
         return 0
-    if args.packages:
-        indexes = [parse_packages(path.read_text(encoding="utf-8")) for path in args.packages]
-    else:
-        release = suite(text)
-        if release is None:
-            print("::warning title=apt pins::cannot read the Debian suite from the Dockerfile FROM")
-            return 0
-        try:
-            indexes = [parse_packages(fetch_index(url.format(suite=release))) for url in INDEXES]
-        except OSError as error:
-            print(f"::warning title=apt pins::package indexes unreachable ({error}); not checked")
-            return 0
-    report = drift(pinned, merge(*indexes))
-    for item in report:
-        newer = ", ".join(item["available"]) or "not in the archive"
-        print(
-            f"::warning title=apt pin drift::{item['package']}={item['pinned']} is gone; "
-            f"available: {newer}. The next image build will fail until the pin is updated."
-        )
-    print(f"apt pins checked: {len(pinned)} pinned, {len(report)} drifted (report only)")
+    drifted = 0
+    for release, pinned in by_suite.items():
+        if args.packages:
+            indexes = [parse_packages(path.read_text(encoding="utf-8")) for path in args.packages]
+        elif release is None:
+            print("::warning title=apt pins::cannot read the Debian suite of a pinned stage's FROM")
+            continue
+        else:
+            try:
+                indexes = [
+                    parse_packages(fetch_index(url.format(suite=release))) for url in INDEXES
+                ]
+            except (OSError, lzma.LZMAError, EOFError, http.client.HTTPException) as error:
+                print(
+                    f"::warning title=apt pins::indexes for {release} unavailable ({error}); not checked"
+                )
+                continue
+        available = merge(*indexes)
+        if not args.packages and len(available) < MIN_PACKAGES:
+            print(f"::warning title=apt pins::indexes for {release} look truncated; not checked")
+            continue
+        report = drift(pinned, available)
+        drifted += len(report)
+        for item in report:
+            newer = ", ".join(item["available"]) or "not in the archive"
+            print(
+                f"::warning title=apt pin drift::{item['package']}={item['pinned']} is gone; "
+                f"available: {newer}. The next image build will fail until the pin is updated."
+            )
+    print(f"apt pins checked: {pinned_total} pinned, {drifted} drifted (report only)")
     return 0
 
 

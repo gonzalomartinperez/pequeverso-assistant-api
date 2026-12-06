@@ -87,7 +87,7 @@ def test_unreachable_indexes_do_not_fail(
 
     monkeypatch.setattr(drift, "fetch_index", offline)
     assert drift.main(["--dockerfile", str(dockerfile)]) == 0
-    assert "unreachable" in capsys.readouterr().out
+    assert "unavailable" in capsys.readouterr().out
 
 
 def test_no_pins_and_no_suite_are_reported_not_failed(
@@ -108,3 +108,53 @@ def test_workflow_is_scheduled_read_only_and_never_edits_the_dockerfile() -> Non
     assert workflow["jobs"]["drift"]["permissions"] == {"contents": "read"}
     assert "secrets." not in text and "persist-credentials: false" in text
     assert "git push" not in text and "pull_request_target" not in text
+
+
+def test_corrupt_or_truncated_indexes_never_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import lzma
+
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text(DOCKERFILE)
+    truncated = lzma.compress(b"Package: a\nVersion: 1\n\n" * 50)[:-20]
+
+    def broken(_url: str) -> str:
+        return lzma.decompress(truncated).decode()
+
+    monkeypatch.setattr(drift, "fetch_index", broken)
+    assert drift.main(["--dockerfile", str(dockerfile)]) == 0
+    assert "unavailable" in capsys.readouterr().out
+
+
+def test_a_tiny_index_is_not_trusted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text(DOCKERFILE)
+    monkeypatch.setattr(drift, "fetch_index", lambda _url: "Package: a\nVersion: 1\n")
+    assert drift.main(["--dockerfile", str(dockerfile)]) == 0
+    out = capsys.readouterr().out
+    assert "look truncated" in out
+    assert "is gone" not in out
+
+
+def test_pins_stop_at_shell_operators_and_skip_variables() -> None:
+    text = (
+        "FROM python:3.13-slim-trixie AS build\n"
+        "RUN apt-get install -y aa=1.0 && echo bb=2 ; cc=3 | dd=4\n"
+        "RUN apt-get install -y ee=${VERSION} ff=5.0\n"
+    )
+    assert drift.pins(text) == {"aa": "1.0", "ff": "5.0"}
+
+
+def test_each_pin_uses_the_suite_of_its_own_stage() -> None:
+    text = (
+        "FROM debian:bookworm AS one\nRUN apt-get install -y aa=1\n"
+        "FROM debian:trixie AS two\nRUN apt-get install -y bb=2\n"
+    )
+    assert drift.pins_by_suite(text) == {"bookworm": {"aa": "1"}, "trixie": {"bb": "2"}}
+
+
+def test_the_updates_pocket_is_read() -> None:
+    assert any("{suite}-updates" in url for url in drift.INDEXES)
