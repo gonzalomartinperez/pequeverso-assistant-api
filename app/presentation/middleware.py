@@ -116,27 +116,30 @@ def problem_payload(
     }
 
 
-def wants_problem(scope: Scope) -> bool:
-    """Opt in only when `Accept` explicitly lists problem+json with a non-zero weight.
+_QVALUE = re.compile(r"^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$")
 
-    `*/*`, `application/*` and an absent header keep the v1 envelope. Repeated Accept
-    lines are joined (RFC 9110 section 5.3); malformed weights never opt in.
+
+def wants_problem(scope: Scope) -> bool:
+    """Opt in only when `Accept` lists problem+json with a higher weight than `application/json`.
+
+    `*/*`, `application/*` and an absent header keep the v1 envelope, and so does a tie, so
+    clients that list both types keep the old envelope. Repeated Accept lines are joined
+    (RFC 9110 section 5.3). Weights must match the RFC 9110 qvalue grammar; anything else counts
+    as zero and never opts in.
     """
     raw = b",".join(value for name, value in scope["headers"] if name == b"accept")
     weights: dict[str, float] = {}
+    # Plain comma/semicolon splitting ignores quoted strings; a misparse can only lower a weight.
     for part in raw.decode("latin-1").split(","):
         media, *params = (item.strip() for item in part.split(";"))
         weight = 1.0
         for param in params:
             key, _, value = param.partition("=")
             if key.strip().lower() == "q":
-                try:
-                    weight = float(value.strip())
-                except ValueError:
-                    weight = 0.0
+                value = value.strip()
+                weight = float(value) if _QVALUE.fullmatch(value) else 0.0
         weights[media.lower()] = max(weights.get(media.lower(), 0.0), weight)
-    problem = weights.get(PROBLEM_MEDIA_TYPE, 0.0)
-    return problem > 0 and problem >= weights.get("application/json", 0.0)
+    return weights.get(PROBLEM_MEDIA_TYPE, 0.0) > weights.get("application/json", 0.0)
 
 
 def render_error(

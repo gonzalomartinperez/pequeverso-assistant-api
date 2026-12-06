@@ -42,9 +42,22 @@ def _scope(*accept: str) -> dict[str, object]:
         ((f"{PROBLEM};q=0",), False),
         ((f"{PROBLEM};q=0.000",), False),
         ((f"{PROBLEM};q=abc",), False),
-        ((f"application/json, {PROBLEM}",), True),
+        ((f"application/json, {PROBLEM}",), False),
         ((f"application/json;q=0.9, {PROBLEM};q=0.5",), False),
-        (("application/json", PROBLEM), True),
+        ((f"application/json;q=0.5, {PROBLEM};q=0.9",), True),
+        ((f"application/json;q=0, {PROBLEM}",), True),
+        (("application/json", PROBLEM), False),
+        (("application/json;q=0.5", PROBLEM), True),
+        ((f"{PROBLEM};q=inf",), False),
+        ((f"{PROBLEM};q=nan",), False),
+        ((f"{PROBLEM};q=-1",), False),
+        ((f"{PROBLEM};q=1.5",), False),
+        ((f"{PROBLEM};q=1.0001",), False),
+        ((f"{PROBLEM};q=0.1234",), False),
+        ((f"{PROBLEM};q=1e0",), False),
+        ((f"{PROBLEM};q= 0.5",), True),
+        ((f"{PROBLEM};q=1",), True),
+        ((f"{PROBLEM};q=1.000",), True),
         ((f"text/html, {PROBLEM}; charset=utf-8",), True),
     ],
 )
@@ -124,3 +137,85 @@ def test_send_error_writes_problem_headers() -> None:
     assert headers[b"content-type"] == PROBLEM.encode()
     assert headers[b"retry-after"] == b"600" and headers[b"vary"] == b"Accept"
     assert json.loads(body["body"])["status"] == 429  # type: ignore[arg-type]
+
+
+def test_default_envelope_is_byte_for_byte_unchanged(tmp_path: Path) -> None:
+    with client(tmp_path) as c:
+        handler = c.get("/api/v1/nope", headers={"X-Request-ID": "req-fixed-0001"})
+        assert handler.content == (
+            b'{"error":{"code":"not_found","message":"Not found.","retryable":false,'
+            b'"request_id":"req-fixed-0001"}}'
+        )
+        middleware = c.post(
+            "/api/v1/session",
+            headers={
+                "Content-Type": "application/json",
+                "Origin": "https://evil.example",
+                "X-Request-ID": "req-fixed-0002",
+            },
+            json={},
+        )
+        assert middleware.content == (
+            b'{"error": {"code": "origin_denied", "message": "Origin not allowed.", '
+            b'"retryable": false, "request_id": "req-fixed-0002"}}'
+        )
+
+
+def test_method_not_allowed_and_repeated_accept_lines(tmp_path: Path) -> None:
+    with client(tmp_path) as c:
+        plain = c.get("/api/v1/messages")
+        assert plain.status_code == 405 and plain.json()["error"]["code"] == "invalid_request"
+        problem = c.get("/api/v1/messages", headers={"Accept": PROBLEM})
+        assert problem.status_code == 405 and problem.headers["content-type"] == PROBLEM
+        assert problem.json()["status"] == 405
+        union = c.get("/api/v1/nope", headers=[("Accept", "application/json"), ("Accept", PROBLEM)])
+        assert union.headers["content-type"] == "application/json"  # a tie keeps the envelope
+        other = c.get("/api/v1/nope", headers=[("Accept", "text/html"), ("Accept", PROBLEM)])
+        assert other.headers["content-type"] == PROBLEM
+
+
+def test_rate_limit_before_the_stream_keeps_retry_after(tmp_path: Path) -> None:
+    from tests.support import ScriptedProvider, answer_json, ask, mutation_headers, open_session
+
+    with client(
+        tmp_path, ScriptedProvider(output=answer_json("Hola.")), messages_per_session_per_day=1
+    ) as c:
+        csrf = open_session(c)
+        assert ask(c, csrf, "Uno")[0] == 200
+        default = c.post(
+            "/api/v1/messages", headers=mutation_headers(csrf), json={"content": "Dos"}
+        )
+        assert default.status_code == 429 and default.headers["content-type"] == "application/json"
+        problem = c.post(
+            "/api/v1/messages",
+            headers={**mutation_headers(csrf), "Accept": PROBLEM},
+            json={"content": "Tres"},
+        )
+        assert problem.status_code == 429 and problem.headers["content-type"] == PROBLEM
+        assert problem.headers["retry-after"] == default.headers["retry-after"] == "600"
+        assert problem.json()["code"] == "rate_limited" and problem.json()["retryable"] is False
+
+
+def test_with_problem_media_only_touches_error_envelopes() -> None:
+    from app.presentation.problem import with_problem_media
+
+    ref = {"$ref": "#/components/schemas/ErrorOut"}
+    spec = {
+        "paths": {
+            "/x": {
+                "post": {
+                    "responses": {
+                        "200": {"content": {"application/json": {"schema": ref}}},
+                        "409": {"content": {"application/json": {"schema": ref}}},
+                        "404": {"description": "bodyless"},
+                        "422": {"content": {"application/json": {"schema": {"type": "object"}}}},
+                    }
+                }
+            }
+        }
+    }
+    responses = with_problem_media(spec)["paths"]["/x"]["post"]["responses"]
+    assert PROBLEM in responses["409"]["content"]
+    assert set(responses["200"]["content"]) == {"application/json"}
+    assert "content" not in responses["404"]
+    assert set(responses["422"]["content"]) == {"application/json"}

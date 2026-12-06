@@ -93,8 +93,8 @@ envelope is still what every client receives unless it asks otherwise. Contract 
 `application/problem+json` as an **opt-in** representation of the same errors, using the mapping
 table above unchanged.
 
-- **Opt-in:** an explicit `Accept: application/problem+json` (weight above zero and not below
-  `application/json`). `*/*`, `application/*`, no header, or a malformed weight keep the envelope.
+- **Opt-in:** an explicit `Accept: application/problem+json` (a weight strictly above
+  `application/json`; a tie keeps the envelope, so clients that list both keep the old shape). `*/*`, `application/*`, no header, a tie, or a weight outside the RFC 9110 qvalue grammar keep the envelope.
   Content negotiation fits an error representation; `X-Assistant-Blocks` and `X-Assistant-Progress`
   toggle features and keep their header form. `Accept` is CORS-safelisted, so the allow-list is
   unchanged.
@@ -104,9 +104,10 @@ table above unchanged.
 - **One render path:** `render_error` in `app/presentation/middleware.py` serves the ASGI
   middleware rejections and the exception handlers, so negotiation exists in one place.
   `TITLES` has one fixed English title per code and `type` stays a URN.
-- **Out of scope:** CORS preflight, SSE `run.failed`, the private `/internal` API
-  (`unauthorized`), bodyless analytics responses (408, 413, 415), and the dropped framework
-  headers (for example `Allow` on 405), which is unchanged existing behaviour.
+- **Not negotiated:** CORS preflight, SSE `run.failed`, the private `/internal` 401 `unauthorized`
+  (envelope only, no `Vary`) and bodyless analytics responses (408, 413, 415). The private API's
+  404, 405 and 422 come from the global handlers and do negotiate. The framework headers dropped
+  from HTTP errors (for example `Allow` on 405) are unchanged existing behaviour.
 - **v2:** problem details become the default; the envelope stays for explicit `application/json`.
 
 Confirmation: `tests/test_problem_json.py` (negotiation matrix, every code against the table,

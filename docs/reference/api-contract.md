@@ -420,10 +420,11 @@ See the [public error envelope examples](../../contracts/examples/errors.json).
 (`type`, `title`, `status`, `detail`, `instance`, plus the extension members `code` and
 `retryable`) with `Content-Type: application/problem+json`; the status and `Retry-After` do not
 change. A client that sends no `Accept`, `*/*`, `application/*` or `application/json` gets the
-unchanged envelope; so does one that lists `application/json` with a higher `q`. Repeated
-`Accept` lines are joined and a malformed or zero `q` never opts in. Error responses carry
-`Vary: Accept`. Not covered: the CORS preflight, SSE `run.failed` events, the private `/internal`
-operations API and bodyless analytics errors (408, 413, 415). `detail` is the static `message` of
+unchanged envelope; so does one that lists both types with equal `q` (a tie keeps the envelope)
+or `application/json` with a higher `q`. Repeated `Accept` lines are joined and a `q` outside the
+RFC 9110 grammar (`0` to `1`, at most three decimals) counts as zero and never opts in. Error responses carry
+`Vary: Accept`. Not negotiated: the CORS preflight, SSE `run.failed` events, the private `/internal`
+`unauthorized` 401 and bodyless analytics errors (408, 413, 415). `detail` is the static `message` of
 the envelope and never contains request or visitor content.
 
 ```text

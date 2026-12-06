@@ -15,6 +15,9 @@ entry below predates this format and is kept as written.
   `m6_pass_claim` field that stays blocked while anything is unmeasured or regressed. Also in this
   lane (separate PRs): real skill activation evals and a package-specific licence allowlist
   (ADR-0015 enforced), and a CI-history collector with a relative perf ratchet.
+- Contract revision 1.8: opt-in `application/problem+json` errors (explicit `Accept` with a higher
+  weight than `application/json`; the v1 envelope is unchanged by default), `Vary: Accept` on error
+  responses and an ADR-0013 amendment. The cancel route also declares its typed `404 run_not_found`.
 - Assistant v2 groundwork, all off and unwired: the `MemoryStore` port with an in-memory adapter and
   the `Flags` port (ADR-0021), a block builder from the catalog snapshot, and a prompt-prefix
   byte-stability test. A glossary in `docs/reference/glossary.md`.
