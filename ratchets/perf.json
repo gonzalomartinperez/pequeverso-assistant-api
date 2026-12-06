@@ -1,8 +1,18 @@
 {
   "schema_version": 1,
-  "description": "SSE load (PVA-M2.12): 12 streams for 900 s, fixture provider, GitHub ubuntu-24.04 runner. The nightly gates on the absolute testing.md thresholds (TTFE p95 < 1.5 s, TTFD p95 < 2.5 s since PVA-M5.1, gap p95 < 0.5 s) plus the harness checks. A relative ratchet (baseline x 1.2) is enabled by adding ttfe_p95_seconds and gap_p95_seconds here once at least 10 nightly samples give a stable p50: two runs on 2026-11-14 differed by 2.2x (runner variance).",
+  "description": "SSE load (PVA-M2.12): 12 streams for 900 s, fixture provider, GitHub ubuntu-24.04 runner. The nightly gates on the absolute testing.md thresholds (TTFE p95 < 1.5 s, TTFD p95 < 2.5 s, gap p95 < 0.5 s) plus the harness checks. Relative ratchet (scorecard: min(limit, baseline x 1.2)) enabled 2026-12-05 for ttfe_p95_seconds and gap_p95_seconds: the baseline is the worst p95 over 20 real scheduled nightly runs (2026-11-14..12-05, artifacts read with scripts/perf_baseline.py: ttfe 0.2782 s, gap 0.0755 s) times 1.25, so the scorecard budget (baseline x 1.2) is 1.5x the worst observed run; runner variance is about 2x and 20% headroom would flake. ttfd_p95_seconds stays on its absolute limit: only 1 scheduled run reports the first-delta distribution (needs 10). Re-derive with `python -m scripts.perf_baseline --repo OWNER/REPO --write`; it never raises a baseline.",
   "observed": [
-    {"run": 43626778325, "ttfe_p95_seconds": 0.247, "gap_p95_seconds": 0.076},
-    {"run": 43632212698, "ttfe_p95_seconds": 0.544, "gap_p95_seconds": 0.106}
-  ]
+    {
+      "run": 43626778325,
+      "ttfe_p95_seconds": 0.247,
+      "gap_p95_seconds": 0.076
+    },
+    {
+      "run": 43632212698,
+      "ttfe_p95_seconds": 0.544,
+      "gap_p95_seconds": 0.106
+    }
+  ],
+  "ttfe_p95_seconds": 0.3478,
+  "gap_p95_seconds": 0.0944
 }

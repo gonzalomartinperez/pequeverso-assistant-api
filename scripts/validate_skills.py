@@ -8,6 +8,12 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+from scripts import skill_activation as activation
+
+if TYPE_CHECKING:
+    from collections import Counter
 
 SKILL_NAMES = frozenset(
     {
@@ -133,7 +139,7 @@ def validate_metadata(name: str, raw: str | None) -> None:
     )
 
 
-def validate_triggers(name: str, folder: Path) -> None:
+def validate_triggers(name: str, folder: Path, bank: dict[str, Counter[str]]) -> None:
     path = folder / "evals/triggers.json"
     require(path.is_file() and not path.is_symlink(), name + ": evals/triggers.json is required")
     try:
@@ -142,10 +148,17 @@ def validate_triggers(name: str, folder: Path) -> None:
         raise SkillValidationError(name + ": triggers.json is not valid JSON") from error
     require(isinstance(data, dict), name + ": triggers.json must be an object")
     require(data.get("skill") == name, name + ": triggers.json skill does not match directory")
+    require(data.get("status") != "stub", name + ": triggers.json is a stub, not a real eval")
+    require(
+        data.get("status") == "evaluated" and data.get("evaluator") == activation.EVALUATOR,
+        name + ": triggers.json status must be evaluated by " + activation.EVALUATOR,
+    )
     queries = data.get("queries")
-    if not isinstance(queries, list) or not queries:
-        raise SkillValidationError(name + ": triggers.json queries must be non-empty")
-    flags: set[bool] = set()
+    if not isinstance(queries, list) or len(queries) < activation.MIN_QUERIES:
+        raise SkillValidationError(
+            f"{name}: triggers.json needs at least {activation.MIN_QUERIES} queries"
+        )
+    seen: set[str] = set()
     for entry in queries:
         require(
             isinstance(entry, dict)
@@ -155,8 +168,24 @@ def validate_triggers(name: str, folder: Path) -> None:
             and entry.get("split") in {"train", "validation"},
             name + ": malformed trigger query",
         )
-        flags.add(entry["should_trigger"])
-    require(flags == {True, False}, name + ": triggers.json needs a positive and a negative query")
+        require(entry["query"] not in seen, name + ": duplicate trigger query")
+        seen.add(entry["query"])
+    for split in ("train", "validation"):
+        rows = [entry for entry in queries if entry["split"] == split]
+        require(
+            {entry["should_trigger"] for entry in rows} == {True, False},
+            name + ": each split needs a positive and a negative query: " + split,
+        )
+    computed = activation.score(name, queries, bank)
+    require(
+        data.get("results") == computed,
+        name + ": recorded results differ from the deterministic evaluator; rerun and record",
+    )
+    for split, numbers in computed.items():
+        require(
+            numbers["precision"] >= activation.FLOOR and numbers["recall"] >= activation.FLOOR,
+            f"{name}: {split} precision/recall below {activation.FLOOR}",
+        )
 
 
 def inside(path: Path, root: Path) -> Path:
@@ -166,6 +195,18 @@ def inside(path: Path, root: Path) -> Path:
         raise SkillValidationError("Broken local reference") from error
     require(resolved.is_relative_to(root), "Local reference escapes checkout")
     return resolved
+
+
+def routing_bank(canonical: Path) -> dict[str, Counter[str]]:
+    """Routing profiles of all six skills; a malformed SKILL.md is reported by the main loop."""
+    texts: dict[str, str] = {}
+    for name in sorted(SKILL_NAMES):
+        try:
+            metadata, _ = frontmatter((canonical / name / "SKILL.md").read_text(encoding="utf-8"))
+        except OSError, UnicodeError, SkillValidationError:
+            continue
+        texts[name] = activation.load_profile_text(canonical / name, metadata["description"])
+    return activation.profiles(texts)
 
 
 def validate(root: Path) -> list[str]:
@@ -188,6 +229,7 @@ def validate(root: Path) -> list[str]:
     inside(discovery, root)
     descriptions: set[str] = set()
     bodies: set[str] = set()
+    bank = routing_bank(canonical)
     for name in sorted(SKILL_NAMES):
         folder, link = canonical / name, discovery / name
         require(
@@ -213,7 +255,7 @@ def validate(root: Path) -> list[str]:
             name + ": name does not match directory",
         )
         validate_metadata(name, metadata.get("metadata"))
-        validate_triggers(name, folder)
+        validate_triggers(name, folder, bank)
         description = metadata["description"]
         require(
             re.search(r"\bNot (?:for|an authorization)\b", description),
