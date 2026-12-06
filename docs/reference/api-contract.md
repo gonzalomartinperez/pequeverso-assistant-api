@@ -415,6 +415,29 @@ and reopen the session on `session_expired`. The RFC 9457 member mapping and HTT
 table are in [ADR-0013](../decisions/ADR-0013-v1-error-envelope-and-rfc-9457-mapping.md).
 See the [public error envelope examples](../../contracts/examples/errors.json).
 
+**Problem details (opt-in, since 1.8).** A client that sends an explicit
+`Accept: application/problem+json` receives the same errors as RFC 9457 problem details
+(`type`, `title`, `status`, `detail`, `instance`, plus the extension members `code` and
+`retryable`) with `Content-Type: application/problem+json`; the status and `Retry-After` do not
+change. A client that sends no `Accept`, `*/*`, `application/*` or `application/json` gets the
+unchanged envelope; so does one that lists `application/json` with a higher `q`. Repeated
+`Accept` lines are joined and a malformed or zero `q` never opts in. Error responses carry
+`Vary: Accept`. Not covered: the CORS preflight, SSE `run.failed` events, the private `/internal`
+operations API and bodyless analytics errors (408, 413, 415). `detail` is the static `message` of
+the envelope and never contains request or visitor content.
+
+```text
+{
+  "type": "urn:pequeverso:error:session_expired",
+  "title": "Session missing or expired",
+  "status": 401,
+  "detail": "No active session; open a new one.",
+  "instance": "urn:request:req_EXAMPLE",
+  "code": "session_expired",
+  "retryable": false
+}
+```
+
 Session API validation, content-type checks and bodies exceeding the configured limit
 (16 KiB by default) can produce `422 invalid_request`.
 

@@ -68,7 +68,7 @@ def test_session_capabilities_follow_the_flags(tmp_path: Path) -> None:
         "feedback": False,
         "web": False,
     }
-    assert body["contract_revision"] == "1.7"
+    assert body["contract_revision"] == "1.8"
     with client(tmp_path) as c:
         body = c.post("/api/v1/session", headers=JSON_HEADERS, json={}).json()
     assert not any(body["capabilities"].values())

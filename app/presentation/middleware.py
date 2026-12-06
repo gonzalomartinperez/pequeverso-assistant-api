@@ -66,6 +66,29 @@ RETRY_AFTER = {
 }
 
 
+PROBLEM_MEDIA_TYPE = "application/problem+json"
+# Fixed English title per code (RFC 9457 `title`): never request-specific. ADR-0013.
+TITLES = {
+    "invalid_request": "Invalid request",
+    "origin_denied": "Origin not allowed",
+    "csrf_failed": "CSRF validation failed",
+    "session_expired": "Session missing or expired",
+    "rate_limited": "Too many requests",
+    "busy": "Assistant busy",
+    "run_in_progress": "Run in progress",
+    "idempotency_conflict": "Idempotency conflict",
+    "run_not_found": "Run not found",
+    "budget_exhausted": "Usage budget exhausted",
+    "assistant_disabled": "Assistant disabled",
+    "catalog_unavailable": "Catalog unavailable",
+    "provider_unavailable": "Answer service unavailable",
+    "generation_failed": "Generation failed",
+    "timeout": "Timeout",
+    "dependency_unavailable": "Dependency unavailable",
+    "not_found": "Not found",
+}
+
+
 def error_payload(code: FailureCode, request_id: str) -> dict[str, object]:
     """Build the public error envelope with the request ID and retryability."""
     return {
@@ -78,6 +101,82 @@ def error_payload(code: FailureCode, request_id: str) -> dict[str, object]:
     }
 
 
+def problem_payload(
+    code: str, status: int, message: str, retryable: bool, request_id: str
+) -> dict[str, object]:
+    """Build the RFC 9457 problem details body (ADR-0013 mapping)."""
+    return {
+        "type": f"urn:pequeverso:error:{code}",
+        "title": TITLES[code],
+        "status": status,
+        "detail": message,
+        "instance": f"urn:request:{request_id}",
+        "code": code,
+        "retryable": retryable,
+    }
+
+
+def wants_problem(scope: Scope) -> bool:
+    """Opt in only when `Accept` explicitly lists problem+json with a non-zero weight.
+
+    `*/*`, `application/*` and an absent header keep the v1 envelope. Repeated Accept
+    lines are joined (RFC 9110 section 5.3); malformed weights never opt in.
+    """
+    raw = b",".join(value for name, value in scope["headers"] if name == b"accept")
+    weights: dict[str, float] = {}
+    for part in raw.decode("latin-1").split(","):
+        media, *params = (item.strip() for item in part.split(";"))
+        weight = 1.0
+        for param in params:
+            key, _, value = param.partition("=")
+            if key.strip().lower() == "q":
+                try:
+                    weight = float(value.strip())
+                except ValueError:
+                    weight = 0.0
+        weights[media.lower()] = max(weights.get(media.lower(), 0.0), weight)
+    problem = weights.get(PROBLEM_MEDIA_TYPE, 0.0)
+    return problem > 0 and problem >= weights.get("application/json", 0.0)
+
+
+def render_error(
+    scope: Scope,
+    code: str,
+    status: int,
+    message: str,
+    retryable: bool,
+    retry_after: str | None = None,
+) -> tuple[int, dict[str, str], dict[str, object], str]:
+    """Render one public error: status, headers, payload and media type, negotiated once."""
+    request_id = request_id_of(scope)
+    if wants_problem(scope):
+        payload = problem_payload(code, status, message, retryable, request_id)
+        media = PROBLEM_MEDIA_TYPE
+    else:
+        payload = {
+            "error": {
+                "code": code,
+                "message": message,
+                "retryable": retryable,
+                "request_id": request_id,
+            }
+        }
+        media = "application/json"
+    headers = {"Vary": "Accept"}
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return status, headers, payload, media
+
+
+def render_failure(
+    scope: Scope, code: FailureCode
+) -> tuple[int, dict[str, str], dict[str, object], str]:
+    """Render a `FailureCode` with its mapped status, message and retry delay."""
+    return render_error(
+        scope, code.value, STATUS[code], _MESSAGES[code], code in RETRYABLE, RETRY_AFTER.get(code)
+    )
+
+
 def request_id_of(scope: Scope) -> str:
     """Read the request ID from the ASGI state or return the fallback value."""
     return str(scope.get("state", {}).get("request_id", "unknown"))
@@ -85,11 +184,11 @@ def request_id_of(scope: Scope) -> str:
 
 async def send_error(scope: Scope, send: Send, code: FailureCode) -> None:
     """Send a JSON error with the mapped status and any retry delay."""
-    body = json.dumps(error_payload(code, request_id_of(scope))).encode()
-    headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
-    if code in RETRY_AFTER:
-        headers.append((b"retry-after", RETRY_AFTER[code].encode()))
-    await send({"type": "http.response.start", "status": STATUS[code], "headers": headers})
+    status, extra, payload, media = render_failure(scope, code)
+    body = json.dumps(payload).encode()
+    headers = [(b"content-type", media.encode()), (b"content-length", str(len(body)).encode())]
+    headers.extend((name.lower().encode(), value.encode()) for name, value in extra.items())
+    await send({"type": "http.response.start", "status": status, "headers": headers})
     await send({"type": "http.response.body", "body": body})
 
 

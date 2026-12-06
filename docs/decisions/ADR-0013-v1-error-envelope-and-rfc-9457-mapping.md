@@ -85,3 +85,29 @@ artifacts are current") and `tests/test_contract.py`, and the oasdiff gate rejec
 changes against the base. `tests/test_error_mapping_doc.py` parses the status table above and fails
 when it differs from `STATUS`, `RETRYABLE` and `RETRY_AFTER`. Nothing generates problem details
 yet, so the member mapping itself is documentation until v2.
+
+## Amendment (2026-12-06): opt-in problem details in v1.8
+
+Status: accepted. The rejection of "adopt problem+json in v1" above stands for the default: the
+envelope is still what every client receives unless it asks otherwise. Contract revision 1.8 adds
+`application/problem+json` as an **opt-in** representation of the same errors, using the mapping
+table above unchanged.
+
+- **Opt-in:** an explicit `Accept: application/problem+json` (weight above zero and not below
+  `application/json`). `*/*`, `application/*`, no header, or a malformed weight keep the envelope.
+  Content negotiation fits an error representation; `X-Assistant-Blocks` and `X-Assistant-Progress`
+  toggle features and keep their header form. `Accept` is CORS-safelisted, so the allow-list is
+  unchanged.
+- **Additive:** the error responses already declared in OpenAPI list the new media type beside
+  `application/json`; oasdiff reports no breaking change. Bodies of default responses are
+  byte-identical; error responses gain `Vary: Accept`.
+- **One render path:** `render_error` in `app/presentation/middleware.py` serves the ASGI
+  middleware rejections and the exception handlers, so negotiation exists in one place.
+  `TITLES` has one fixed English title per code and `type` stays a URN.
+- **Out of scope:** CORS preflight, SSE `run.failed`, the private `/internal` API
+  (`unauthorized`), bodyless analytics responses (408, 413, 415), and the dropped framework
+  headers (for example `Allow` on 405), which is unchanged existing behaviour.
+- **v2:** problem details become the default; the envelope stays for explicit `application/json`.
+
+Confirmation: `tests/test_problem_json.py` (negotiation matrix, every code against the table,
+headers, privacy of `detail`) and `tests/test_error_mapping_doc.py` (titles cover every code).
