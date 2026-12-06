@@ -1,6 +1,6 @@
 # ADR-0015: Licence exceptions for psycopg (LGPL-3.0) and hypothesis (MPL-2.0)
 
-Status: accepted (2026-11-14). Master-plan task PVA-M1.11, decision PVA-D15 (resolved by delegation, 2026-11-09).
+Status: accepted (2026-11-14); enforcement implemented (2026-12-05, see Amendment 2). Master-plan task PVA-M1.11, decision PVA-D15 (resolved by delegation, 2026-11-09).
 
 ## Context and problem statement
 
@@ -43,9 +43,13 @@ Option 1.
 
 ## Confirmation
 
-- Planned, not yet enforced: the licence check of the `deps-weekly` CI profile (master plan
-  `ci-cd.md`, profile table) allows exactly these package names with these licences and fails on
-  any other copyleft licence.
+- Enforced since 2026-12 (gap lane C, T6): `scripts/licence_check.py`, run in the `static` CI job,
+  reads `ratchets/licence-exceptions.json` and fails any installed package that declares a
+  copyleft family (LGPL, MPL, GPL, AGPL, EPL, CDDL, EUPL, SSPL) without an exception for exactly
+  that package and family, or that lists a dev-only exception as a direct runtime dependency.
+  The shared SPDX allow-list in `ci.yml` stays global (it cannot be per package), so this check is
+  what makes the exceptions package-specific. `tests/test_licence_check.py` holds the negative
+  fixtures (an unrelated LGPL or MPL package fails).
 - The built image keeps the psycopg distribution licence files: the container structure test
   (PVA-M1.7) or the SBOM review of the weekly PR confirms them under `/opt/venv`.
 - `pyproject.toml` keeps `hypothesis` (when added) in the `dev` dependency group only, and the
@@ -60,3 +64,12 @@ The shared dependency-review job accepts only an SPDX allow-list (no per-package
 `BSD-2-Clause-Views` is added to the list in `.github/workflows/ci.yml`. grimp stays a development
 dependency; the runtime image is built with `--no-dev` and never contains it. Any runtime
 dependency under this licence needs a review in its PR.
+
+## Amendment 2 (2026-12-05, gap lane C T6): enforcement and previously unrecorded MPL-2.0 packages
+
+The package-specific check (see Confirmation) found three further MPL-2.0 packages that the global
+allow-list had admitted without a record: `certifi` (runtime, CA bundle), `orjson` (runtime,
+`MPL-2.0 AND (Apache-2.0 OR MIT)`) and `pathspec` (dev, via mutation and lint tooling). MPL-2.0 is
+file-level copyleft; all three are used unmodified from PyPI wheels and are recorded in
+`ratchets/licence-exceptions.json` under the same terms as hypothesis: any modification of their
+sources voids the exception. Adding a package to that file requires an amendment here.
