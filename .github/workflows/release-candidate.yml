@@ -94,6 +94,14 @@ jobs:
         if: ${{ matrix.name == 'pequeverso-assistant-api' }}
         run: |
           set -euo pipefail
+          # The classic image store cannot read a BuildKit OCI layout (attestation manifests, no
+          # blobs/json); the containerd image store can. Enable it, then load the exact archive.
+          sudo mkdir -p /etc/docker
+          current="$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')"
+          echo "$current" | jq '. + {features: ((.features // {}) + {"containerd-snapshotter": true})}' \
+            | sudo tee /etc/docker/daemon.json >/dev/null
+          sudo systemctl restart docker
+          docker info --format '{{.DriverStatus}}' | grep -q containerd
           loaded="$(docker load -i "$RUNNER_TEMP/out/$NAME.oci.tar" | sed -n 's/^Loaded image ID: //p')"
           test -n "$loaded"
           docker tag "$loaded" "$NAME:candidate"

@@ -102,6 +102,7 @@ def _candidate(
     spdx: bool = True,
     provenance_sha: str = SHA,
     statement_type: str | None = None,
+    subject: str | None = None,
 ) -> tuple[str, str]:
     """A BuildKit-shaped OCI layout: image manifest plus its in-toto attestation manifest."""
     entries: dict[str, bytes] = {}
@@ -124,7 +125,13 @@ def _candidate(
             (sbom_type, {"packages": packages}),
             ("https://slsa.dev/provenance/v1", provenance),
         ):
-            statement = {"predicateType": statement_type or kind, "predicate": predicate}
+            statement: dict[str, object] = {
+                "predicateType": statement_type or kind,
+                "predicate": predicate,
+            }
+            if subject:
+                value = image["digest"].removeprefix("sha256:") if subject == "image" else subject  # type: ignore[union-attr]
+                statement["subject"] = [{"digest": {"sha256": value}}]
             blob = _put(entries, json.dumps(statement).encode())
             layers.append({**blob, "annotations": {"in-toto.io/predicate-type": kind}})
         manifest = _put(entries, json.dumps({"layers": layers}).encode())
@@ -193,6 +200,7 @@ def test_record_is_not_pushed_checksummed_and_lists_base_digests(tmp_path: Path)
         ({"spdx": False}, "SPDX SBOM"),
         ({"provenance_sha": "b" * 40}, "does not match --git-sha"),
         ({"statement_type": "https://example.com/other"}, "malformed in-toto"),
+        ({"subject": "9" * 64}, "names another image"),
     ],
 )
 def test_missing_or_wrong_attestation_fails(tmp_path: Path, candidate: dict, match: str):
@@ -222,6 +230,7 @@ def release_candidate_args(tmp_path: Path, archive: Path, sbom: Path):
         {"subject": "sha256:" + "9" * 64},
         {"bomFormat": "SPDX"},
         {"components": []},
+        {"components": [{"name": "no-layer-info"}]},
         {
             "components": [
                 {"properties": [{"name": "syft:location:0:layerID", "value": "sha256:" + "7" * 64}]}
@@ -313,3 +322,27 @@ def test_workflow_scans_and_smokes_the_archived_candidate():
     assert steps.index("Record the verified digest (release-candidate.json)") < steps.index(
         "Upload the candidate (CI artifact only)"
     )
+
+
+def test_malformed_json_shapes_exit_cleanly(tmp_path: Path):
+    archive = tmp_path / "x.oci.tar"
+    _, image = _candidate(archive)
+    sbom = _sbom(tmp_path / "s.json", image, components=["not-a-dict"])
+    assert release_candidate.main(_args(tmp_path, archive, sbom)) == 1
+
+
+def test_a_matching_provenance_subject_is_accepted(tmp_path: Path):
+    archive = tmp_path / "x.oci.tar"
+    _, image = _candidate(archive, subject="image")
+    sbom = _sbom(tmp_path / "s.json", image)
+    assert release_candidate.main(_args(tmp_path, archive, sbom)) == 0
+
+
+def test_smoke_runs_after_the_scan_on_the_containerd_store():
+    steps = {step["name"]: step for step in _workflow()["jobs"]["candidate"]["steps"]}
+    names = list(steps)
+    scan = next(n for n in names if n.startswith("Vulnerability scan of the archived"))
+    smoke = next(n for n in names if n.startswith("Smoke the archived"))
+    assert names.index(smoke) > names.index(scan)
+    assert "containerd-snapshotter" in steps[smoke]["run"]
+    assert names.index(smoke) < names.index("Upload the candidate (CI artifact only)")

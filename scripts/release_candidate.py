@@ -98,17 +98,20 @@ def verify_attestations(archive: Path, git_sha: str) -> dict[str, Any]:
         if not images:
             raise ValueError("the archive has no image manifest")
         attached: dict[str, dict[str, Any]] = {}
+        subjects_of: dict[str, list[Any]] = {}
         for child in children:
             if not _is_attestation(child):
                 continue
             target = child["annotations"].get("vnd.docker.reference.digest", "")
             statements: dict[str, Any] = {}
+            subjects_of[target] = []
             for layer in json.loads(_checked_blob(layout, child)).get("layers", []):
                 predicate_type = layer.get("annotations", {}).get("in-toto.io/predicate-type")
                 statement = json.loads(_checked_blob(layout, layer))
                 if statement.get("predicateType") != predicate_type or "predicate" not in statement:
                     raise ValueError(f"malformed in-toto statement for {target}")
                 statements[predicate_type] = statement["predicate"]
+                subjects_of[target].extend(statement.get("subject") or [])
             attached[target] = statements
         layers: set[str] = set()
         for image in images:
@@ -126,6 +129,13 @@ def verify_attestations(archive: Path, git_sha: str) -> dict[str, Any]:
                 .get("request", {})
                 .get("args", {})
             )
+            # BuildKit leaves `subject` empty in OCI archives (the attestation manifest's
+            # `vnd.docker.reference.digest` binds it); if a subject is present it must be this image.
+            subjects = [
+                item.get("digest", {}).get("sha256") for item in subjects_of.get(digest, [])
+            ]
+            if any(f"sha256:{value}" != digest for value in subjects):
+                raise ValueError(f"provenance subject for {digest} names another image")
             if args.get("build-arg:SERVICE_REVISION") != git_sha:
                 raise ValueError(f"provenance revision for {digest} does not match --git-sha")
             manifest = json.loads(_checked_blob(layout, image))
@@ -155,8 +165,8 @@ def verify_sidecar_sbom(sbom: Path, images: list[str], layers: set[str]) -> int:
         for prop in component.get("properties", [])
         if str(prop.get("name", "")).endswith(":layerID")
     }
-    if named - layers:
-        raise ValueError("the sidecar SBOM names layers that are not in this archive")
+    if not named or named - layers:
+        raise ValueError("the sidecar SBOM names no layer, or layers that are not in this archive")
     return len(components)
 
 
@@ -210,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--sbom file does not exist")
     try:
         document = record(args)
-    except (ValueError, KeyError, tarfile.TarError) as error:
+    except (ValueError, KeyError, TypeError, AttributeError, tarfile.TarError) as error:
         print(f"release candidate verification failed: {error}", file=sys.stderr)
         return 1
     args.out.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
