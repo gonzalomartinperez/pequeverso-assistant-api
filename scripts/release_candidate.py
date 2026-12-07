@@ -90,6 +90,53 @@ def _is_attestation(child: dict[str, Any]) -> bool:
     return bool(child.get("annotations", {}).get("vnd.docker.reference.type") == ATTESTATION)
 
 
+def _attestation_statements(
+    layout: tarfile.TarFile, child: dict[str, Any], target: str
+) -> tuple[dict[str, Any], list[Any]]:
+    """Read the in-toto statements of one attestation manifest: predicates and their subjects."""
+    statements: dict[str, Any] = {}
+    subjects: list[Any] = []
+    for layer in json.loads(_checked_blob(layout, child)).get("layers", []):
+        predicate_type = layer.get("annotations", {}).get("in-toto.io/predicate-type")
+        statement = json.loads(_checked_blob(layout, layer))
+        if statement.get("predicateType") != predicate_type or "predicate" not in statement:
+            raise ValueError(f"malformed in-toto statement for {target}")
+        statements[predicate_type] = statement["predicate"]
+        subjects.extend(statement.get("subject") or [])
+    return statements, subjects
+
+
+def _check_image_attestations(
+    layout: tarfile.TarFile,
+    image: dict[str, Any],
+    statements: dict[str, Any],
+    subjects_of: list[Any],
+    git_sha: str,
+) -> list[str]:
+    """Verify one image's SBOM and provenance; return the layer ids Syft names (diff_ids)."""
+    digest = str(image["digest"])
+    if not statements.get(SPDX, {}).get("packages"):
+        raise ValueError(f"missing or empty SPDX SBOM attestation for {digest}")
+    args = (
+        statements.get(PROVENANCE, {})
+        .get("buildDefinition", {})
+        .get("externalParameters", {})
+        .get("request", {})
+        .get("args", {})
+    )
+    # BuildKit leaves `subject` empty in OCI archives (the attestation manifest's
+    # `vnd.docker.reference.digest` binds it); if a subject is present it must be this image.
+    subjects = [item.get("digest", {}).get("sha256") for item in subjects_of]
+    if any(f"sha256:{value}" != digest for value in subjects):
+        raise ValueError(f"provenance subject for {digest} names another image")
+    if args.get("build-arg:SERVICE_REVISION") != git_sha:
+        raise ValueError(f"provenance revision for {digest} does not match --git-sha")
+    manifest = json.loads(_checked_blob(layout, image))
+    config = json.loads(_checked_blob(layout, manifest["config"]))
+    # Syft names layers by their uncompressed digest (the config's diff_ids).
+    return [str(item) for item in config.get("rootfs", {}).get("diff_ids", [])]
+
+
 def verify_attestations(archive: Path, git_sha: str) -> dict[str, Any]:
     """Require an SBOM and provenance attestation for every image manifest; return image facts."""
     with tarfile.open(archive) as layout:
@@ -97,51 +144,18 @@ def verify_attestations(archive: Path, git_sha: str) -> dict[str, Any]:
         images = [child for child in children if not _is_attestation(child)]
         if not images:
             raise ValueError("the archive has no image manifest")
-        attached: dict[str, dict[str, Any]] = {}
-        subjects_of: dict[str, list[Any]] = {}
+        attached: dict[str, tuple[dict[str, Any], list[Any]]] = {}
         for child in children:
-            if not _is_attestation(child):
-                continue
-            target = child["annotations"].get("vnd.docker.reference.digest", "")
-            statements: dict[str, Any] = {}
-            subjects_of[target] = []
-            for layer in json.loads(_checked_blob(layout, child)).get("layers", []):
-                predicate_type = layer.get("annotations", {}).get("in-toto.io/predicate-type")
-                statement = json.loads(_checked_blob(layout, layer))
-                if statement.get("predicateType") != predicate_type or "predicate" not in statement:
-                    raise ValueError(f"malformed in-toto statement for {target}")
-                statements[predicate_type] = statement["predicate"]
-                subjects_of[target].extend(statement.get("subject") or [])
-            attached[target] = statements
+            if _is_attestation(child):
+                target = child["annotations"].get("vnd.docker.reference.digest", "")
+                attached[target] = _attestation_statements(layout, child, target)
         layers: set[str] = set()
         for image in images:
             digest = str(image["digest"])
-            found = attached.get(digest)
-            if found is None:
+            if digest not in attached:
                 raise ValueError(f"missing attestation for image {digest}")
-            statements = found
-            if not statements.get(SPDX, {}).get("packages"):
-                raise ValueError(f"missing or empty SPDX SBOM attestation for {digest}")
-            args = (
-                statements.get(PROVENANCE, {})
-                .get("buildDefinition", {})
-                .get("externalParameters", {})
-                .get("request", {})
-                .get("args", {})
-            )
-            # BuildKit leaves `subject` empty in OCI archives (the attestation manifest's
-            # `vnd.docker.reference.digest` binds it); if a subject is present it must be this image.
-            subjects = [
-                item.get("digest", {}).get("sha256") for item in subjects_of.get(digest, [])
-            ]
-            if any(f"sha256:{value}" != digest for value in subjects):
-                raise ValueError(f"provenance subject for {digest} names another image")
-            if args.get("build-arg:SERVICE_REVISION") != git_sha:
-                raise ValueError(f"provenance revision for {digest} does not match --git-sha")
-            manifest = json.loads(_checked_blob(layout, image))
-            config = json.loads(_checked_blob(layout, manifest["config"]))
-            # Syft names layers by their uncompressed digest (the config's diff_ids).
-            layers.update(str(item) for item in config.get("rootfs", {}).get("diff_ids", []))
+            statements, subjects = attached[digest]
+            layers.update(_check_image_attestations(layout, image, statements, subjects, git_sha))
     return {"images": sorted(str(image["digest"]) for image in images), "layers": layers}
 
 
