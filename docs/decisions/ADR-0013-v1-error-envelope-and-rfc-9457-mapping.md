@@ -85,3 +85,30 @@ artifacts are current") and `tests/test_contract.py`, and the oasdiff gate rejec
 changes against the base. `tests/test_error_mapping_doc.py` parses the status table above and fails
 when it differs from `STATUS`, `RETRYABLE` and `RETRY_AFTER`. Nothing generates problem details
 yet, so the member mapping itself is documentation until v2.
+
+## Amendment (2026-12-06): opt-in problem details in v1.8
+
+Status: accepted. The rejection of "adopt problem+json in v1" above stands for the default: the
+envelope is still what every client receives unless it asks otherwise. Contract revision 1.8 adds
+`application/problem+json` as an **opt-in** representation of the same errors, using the mapping
+table above unchanged.
+
+- **Opt-in:** an explicit `Accept: application/problem+json` (a weight strictly above
+  `application/json`; a tie keeps the envelope, so clients that list both keep the old shape). `*/*`, `application/*`, no header, a tie, or a weight outside the RFC 9110 qvalue grammar keep the envelope.
+  Content negotiation fits an error representation; `X-Assistant-Blocks` and `X-Assistant-Progress`
+  toggle features and keep their header form. `Accept` is CORS-safelisted, so the allow-list is
+  unchanged.
+- **Additive:** the error responses already declared in OpenAPI list the new media type beside
+  `application/json`; oasdiff reports no breaking change. Bodies of default responses are
+  byte-identical; error responses gain `Vary: Accept`.
+- **One render path:** `render_error` in `app/presentation/middleware.py` serves the ASGI
+  middleware rejections and the exception handlers, so negotiation exists in one place.
+  `TITLES` has one fixed English title per code and `type` stays a URN.
+- **Not negotiated:** CORS preflight, SSE `run.failed`, the private `/internal` 401 `unauthorized`
+  (envelope only, no `Vary`) and bodyless analytics responses (408, 413, 415). The private API's
+  404, 405 and 422 come from the global handlers and do negotiate. The framework headers dropped
+  from HTTP errors (for example `Allow` on 405) are unchanged existing behaviour.
+- **v2:** problem details become the default; the envelope stays for explicit `application/json`.
+
+Confirmation: `tests/test_problem_json.py` (negotiation matrix, every code against the table,
+headers, privacy of `detail`) and `tests/test_error_mapping_doc.py` (titles cover every code).

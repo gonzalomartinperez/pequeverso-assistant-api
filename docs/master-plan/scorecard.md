@@ -142,12 +142,35 @@ real automatic input yet carry an explicit `unmeasured` criterion (D5 open secur
 error-contract cases, P5 and P6 consumer decoder jobs) and nothing is estimated. `scorecard.json`
 has `m6_pass_claim`: `allowed` is true only when no criterion is unmeasured or regressed and every
 axis has one; otherwise `blockers` lists them. Until it is true, no document may claim that M6
-passes on automatic evidence. The D4 criterion (a CI-duration baseline file lists workflows) and the D7 criterion (a burn-rate
-alert rule exists in `deploy/monitoring/alerts.yml`) are existence checks only: they show the
-artifact is there, not that CI is fast or that alerts fire. An allowed claim therefore means "no
-automatic criterion is missing or regressed", never that those axes are excellent. Judgement axes
+passes on automatic evidence. Measured criteria for the CI and observability axes (2026-12-06): D4 `ci_p95_to_baseline_ratio` is
+the worst current-to-baseline p95 over the workflows in `ratchets/ci-duration.json`, against that
+file's budget factor, computed from a `scripts.ci_history collect` report passed with
+`--ci-history`. The nightly workflow gets the report from its `scorecard-inputs` job, the only job
+with `actions: read` (a fresh 30-day collection through GET-only `gh api`); without a report, or with
+a baselined workflow missing from it or with a null p95, the criterion is `unmeasured`. P5 and P6
+(`consumer_decoder_job_green`, `ops_consumer_decoder_job_green`) read the report of the latest
+`consumer-decoders.yml` run (`--consumers`): green only when every decoder case of that consumer
+decoded, so a tracked known gap counts as not green. D7 `slo_alerts_missing` compares the
+burn-rate alert names promised in `docs/reference/slo.md` with the `alert:` names in
+`deploy/monitoring/alerts.yml` (0 required). D6 also checks that the relative perf baselines are
+enabled in `ratchets/perf.json`. `ci_duration_workflows_baselined` remains an existence check for
+the baseline file. An allowed claim means no automatic criterion is missing or regressed, never
+that those axes are excellent. Judgement axes
 (message quality review, CRO) are scored by the independent evaluator, never here.
 
 ## Re-score cadence
 
 Automatic axes nightly and per release. Independent evaluator agent at M3, M6 and every release. Fresh-agent or human re-audit every quarter. Rubric version frozen once the first scored review is recorded.
+
+### Ratchet semantics in the scorecard
+
+- Complexity: shipped code (`app/`, `contracts/`) is absolute, so any function above complexity 10
+  counts and the baseline is 0. Tooling (`evals/`, `scripts/`) is measured against its committed
+  baseline in `ratchets/complexity.json`, exactly as `scripts/complexity_ratchet.py` does: a function
+  counts only when it is new or its complexity grew over the baselined value. The baselined tooling
+  functions are therefore not violations, and the baseline only ever tightens.
+- CI duration: `ci_p95_to_baseline_ratio` follows the `mode` of `ratchets/ci-duration.json`. While
+  it is `report-only` the ratio is recorded with status `informational`: it is printed in the report,
+  never a regression and never a blocker for `m6_pass_claim`. Only `mode: enforce` makes a ratio
+  above the budget factor a regression. A missing or malformed history report is still `unmeasured`.
+

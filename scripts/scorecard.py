@@ -23,6 +23,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 RATCHETS = ROOT / "ratchets"
 SCHEMA_VERSION = 1
@@ -39,12 +41,16 @@ class Metric:
     baseline: float | None
     direction: Direction
     source: str
+    informational: bool = False
+    """Report only: the value is printed and recorded but can never regress or block."""
 
     @property
     def status(self) -> str:
-        """Return `unmeasured`, `regressed` or `ok`."""
+        """Return `unmeasured`, `informational`, `regressed` or `ok`."""
         if self.value is None or self.baseline is None:
             return "unmeasured"
+        if self.informational:
+            return "informational"
         worse = (
             self.value < self.baseline if self.direction == "min" else self.value > self.baseline
         )
@@ -79,7 +85,15 @@ def static_metrics() -> list[Metric]:
 
     ruff = _ratchet("ruff.json")
     complexity = _ratchet("complexity.json")
-    functions = complexity_ratchet.findings()
+    # Shipped code (app, contracts) is absolute: any function above 10 counts. Tooling (evals,
+    # scripts) is measured against its committed baseline, like scripts/complexity_ratchet.py: only
+    # a new function or an increase over the baselined complexity counts.
+    allowed = complexity_ratchet.load_counts() if complexity is not None else {}
+    functions = {
+        key: found
+        for key, found in complexity_ratchet.findings().items()
+        if found > allowed.get(key, 0)
+    }
     contracts = subprocess.run(
         [str(Path(sys.executable).parent / "lint-imports"), "--no-cache"],
         cwd=ROOT,
@@ -101,7 +115,7 @@ def static_metrics() -> list[Metric]:
             "functions_above_complexity_10",
             "D2",
             float(len(functions)),
-            None if complexity is None else float(len(complexity["functions"])),
+            None if complexity is None else 0.0,
             "max",
             "scripts/complexity_ratchet.py",
         ),
@@ -109,7 +123,7 @@ def static_metrics() -> list[Metric]:
             "max_function_complexity",
             "D2",
             float(max(functions.values(), default=0)),
-            None if complexity is None else float(max(complexity["functions"].values(), default=0)),
+            None if complexity is None else 0.0,
             "max",
             "scripts/complexity_ratchet.py",
         ),
@@ -268,12 +282,93 @@ AXES = {
 CHECK_TIMEOUT_SECONDS = 300
 
 
-def _burn_rate_alerts() -> int:
-    """Count burn-rate alert rules defined in the deployed alert file (existence, not behaviour)."""
-    path = ROOT / "deploy" / "monitoring" / "alerts.yml"
-    if not path.is_file():
-        return 0
-    return len(re.findall(r"alert:\s*\w*Burn\w*", path.read_text(encoding="utf-8")))
+def _slo_alerts_missing() -> float | None:
+    """Burn-rate alerts that `docs/reference/slo.md` promises but `alerts.yml` does not define.
+
+    Reads the alert table of the SLO document (backticked `Pequeverso...Burn...` names) and the
+    `alert:` names of the deployed rule file; the result is the size of the difference, so a
+    document that promises no burn-rate alert at all is unmeasured, never a pass.
+    """
+    slo = ROOT / "docs" / "reference" / "slo.md"
+    alerts = ROOT / "deploy" / "monitoring" / "alerts.yml"
+    if not slo.is_file() or not alerts.is_file():
+        return None
+    promised = set(re.findall(r"`(Pequeverso\w*Burn\w*)`", slo.read_text(encoding="utf-8")))
+    rules = yaml.safe_load(alerts.read_text(encoding="utf-8")) or {}
+    defined = {
+        str(rule["alert"])
+        for group in rules.get("groups", [])
+        for rule in group.get("rules", [])
+        if isinstance(rule, dict) and "alert" in rule
+    }
+    return float(len(promised - defined)) if promised else None
+
+
+def consumer_green(report: dict[str, Any] | None, consumer: str) -> float | None:
+    """1.0 when every decoder case of the consumer decoded (`ok`), 0.0 when one failed.
+
+    The report is untrusted input: any malformed shape, a tracked `known-gap` or an unknown status
+    makes the criterion unmeasured (it can never pass, and it blocks the M6 claim) rather than a
+    regression that fails the nightly or a crash.
+    """
+    outcomes = report.get("outcomes") if isinstance(report, dict) else None
+    if not isinstance(outcomes, list):
+        return None
+    statuses = []
+    for item in outcomes:
+        if not isinstance(item, dict):
+            return None
+        if item.get("consumer") == consumer:
+            statuses.append(item.get("status"))
+    if not statuses or any(status not in {"ok", "failed"} for status in statuses):
+        return None
+    return 1.0 if all(status == "ok" for status in statuses) else 0.0
+
+
+def _ci_duration_mode() -> str:
+    """Return the declared mode of ratchets/ci-duration.json (`report-only` unless `enforce`)."""
+    data = _ratchet("ci-duration.json")
+    return str(data.get("mode", "report-only")) if data else "report-only"
+
+
+def _ci_budget_factor() -> float | None:
+    data = _ratchet("ci-duration.json")
+    return None if data is None else float(data.get("budget_factor", 1.25))
+
+
+def _number(value: object) -> float | None:
+    """Return a positive real number from untrusted JSON (booleans and strings are not numbers)."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        return None
+    return float(value)
+
+
+def ci_history_ratio(report: dict[str, Any] | None) -> float | None:
+    """Worst current-to-baseline p95 ratio over the baselined workflows of a ci-history report.
+
+    Unmeasured (None) for a missing or malformed report, a baselined workflow absent from it or with
+    a missing, non-numeric or non-positive p95, and a baseline that is not a positive number.
+    """
+    baseline = _ratchet("ci-duration.json")
+    workflows = report.get("workflows") if isinstance(report, dict) else None
+    if baseline is None or not isinstance(workflows, dict):
+        return None
+    ratios = []
+    for name, base in baseline.get("workflows", {}).items():
+        entry = workflows.get(name)
+        current = _number(entry.get("duration_p95_seconds")) if isinstance(entry, dict) else None
+        reference = _number(base.get("duration_p95_seconds")) if isinstance(base, dict) else None
+        if current is None or reference is None:
+            return None
+        ratios.append(current / reference)
+    return round(max(ratios), 4) if ratios else None
+
+
+def _perf_relative_baselines() -> float | None:
+    perf = _ratchet("perf.json")
+    if perf is None:
+        return None
+    return float(sum(key in perf for key in LOAD_LIMITS))
 
 
 def _ci_duration_workflows() -> float | None:
@@ -292,7 +387,9 @@ def _check_status(command: list[str]) -> float | None:
     return float(done.returncode != 0)
 
 
-def axis_metrics() -> list[Metric]:
+def axis_metrics(
+    ci_history: dict[str, Any] | None = None, consumers: dict[str, Any] | None = None
+) -> list[Metric]:
     """Real inputs for the axes beyond the original five, or an explicit `unmeasured` marker.
 
     A `None` value means no automatic input exists yet; it can never pass, and it blocks any
@@ -310,12 +407,29 @@ def axis_metrics() -> list[Metric]:
         ),
         Metric("open_security_alerts", "D5", None, 0.0, "max", "unmeasured: needs alert export"),
         Metric(
-            "burn_rate_alerts_defined",
+            "ci_p95_to_baseline_ratio",
+            "D4",
+            ci_history_ratio(ci_history),
+            _ci_budget_factor(),
+            "max",
+            "scripts/ci_history.py report (--ci-history)",
+            informational=_ci_duration_mode() != "enforce",
+        ),
+        Metric(
+            "slo_alerts_missing",
             "D7",
-            float(_burn_rate_alerts()),
-            1.0,
+            _slo_alerts_missing(),
+            0.0,
+            "max",
+            "docs/reference/slo.md vs deploy/monitoring/alerts.yml",
+        ),
+        Metric(
+            "perf_relative_baselines_enabled",
+            "D6",
+            _perf_relative_baselines(),
+            2.0,
             "min",
-            "deploy/monitoring/alerts.yml",
+            "ratchets/perf.json",
         ),
         Metric(
             "docs_numbers_stale",
@@ -337,15 +451,20 @@ def axis_metrics() -> list[Metric]:
             "contracts/export.py",
         ),
         Metric(
-            "consumer_decoder_job_green", "P5", None, 1.0, "min", "unmeasured: job not yet present"
+            "consumer_decoder_job_green",
+            "P5",
+            consumer_green(consumers, "storefront"),
+            1.0,
+            "min",
+            "consumer-decoders.yml report (--consumers)",
         ),
         Metric(
             "ops_consumer_decoder_job_green",
             "P6",
-            None,
+            consumer_green(consumers, "backoffice"),
             1.0,
             "min",
-            "unmeasured: job not yet present",
+            "consumer-decoders.yml report (--consumers)",
         ),
     ]
 
@@ -358,9 +477,10 @@ def build(metrics: list[Metric], revision: str, generated_at: str) -> dict[str, 
         axes[axis] = {
             "title": title,
             "criteria": {m.name: m.status for m in members},
-            "automatic_pass": bool(members) and all(m.status == "ok" for m in members),
+            "automatic_pass": bool(members)
+            and all(m.status in {"ok", "informational"} for m in members),
         }
-    blockers = sorted(m.name for m in metrics if m.status != "ok") + [
+    blockers = sorted(m.name for m in metrics if m.status not in {"ok", "informational"}) + [
         f"axis {axis} has no criterion" for axis in AXES if not any(m.axis == axis for m in metrics)
     ]
     return {
@@ -413,6 +533,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--coverage", type=Path, help="coverage.py JSON report")
     parser.add_argument("--golden", type=Path, help="evals.runner golden replay report")
     parser.add_argument("--load", type=Path, help="tests.load.sse_load report")
+    parser.add_argument("--ci-history", type=Path, help="scripts.ci_history collect report (D4)")
+    parser.add_argument(
+        "--consumers", type=Path, help="tests/js/consumer-decoders.mts report (P5 and P6)"
+    )
     parser.add_argument("--generated-at", default="", help="timestamp to record (ISO 8601)")
     parser.add_argument("--out", type=Path, default=Path("scorecard.json"))
     parser.add_argument("--skip-static", action="store_true", help="skip the working-tree metrics")
@@ -424,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
         *load_metrics(_read(args.load)),
         *mutation_metrics(),
         *([] if args.skip_static else retrieval_metrics()),
-        *([] if args.skip_static else axis_metrics()),
+        *([] if args.skip_static else axis_metrics(_read(args.ci_history), _read(args.consumers))),
     ]
     document = build(metrics, _revision(), args.generated_at)
     # A requested input that was not produced or is unusable (a crashed step, no branch data, no

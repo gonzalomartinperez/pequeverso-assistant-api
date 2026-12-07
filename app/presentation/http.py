@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import hmac
 import ipaddress
+import json
 import re
 from dataclasses import dataclass
 from functools import partial
@@ -25,7 +26,7 @@ from app.application.starters import starters
 from app.domain.conversation import Session
 from app.domain.errors import FailureCode, RejectedError
 from app.domain.language import Language
-from app.presentation.middleware import RETRY_AFTER, STATUS, error_payload, request_id_of
+from app.presentation.middleware import render_error, render_failure
 from app.presentation.schemas import (
     AvailabilityOut,
     CapabilitiesOut,
@@ -446,34 +447,36 @@ async def readyz(s: ServicesDep) -> JSONResponse:
 def install_error_handlers(app: FastAPI) -> None:
     """Install handlers that translate application and HTTP exceptions into API errors."""
 
-    def respond(request: Request, code: FailureCode) -> JSONResponse:
-        headers = {"Retry-After": RETRY_AFTER[code]} if code in RETRY_AFTER else None
-        return JSONResponse(
-            error_payload(code, request_id_of(request.scope)),
-            status_code=STATUS[code],
-            headers=headers,
-        )
+    def reply(parts: tuple[int, dict[str, str], dict[str, object], str]) -> Response:
+        status, headers, payload, media = parts
+        # Same compact serialization as JSONResponse, so default bodies stay byte-identical.
+        body = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        return Response(body.encode(), status_code=status, headers=headers, media_type=media)
+
+    def respond(request: Request, code: FailureCode) -> Response:
+        return reply(render_failure(request.scope, code))
 
     @app.exception_handler(RejectedError)
-    async def rejected(request: Request, error: RejectedError) -> JSONResponse:
+    async def rejected(request: Request, error: RejectedError) -> Response:
         return respond(request, error.code)
 
     @app.exception_handler(RequestValidationError)
-    async def invalid(request: Request, _: RequestValidationError) -> JSONResponse:
+    async def invalid(request: Request, _: RequestValidationError) -> Response:
         return respond(request, FailureCode.INVALID_REQUEST)
 
     @app.exception_handler(StarletteHTTPException)
-    async def http_error(request: Request, error: StarletteHTTPException) -> JSONResponse:
-        payload = {
-            "error": {
-                "code": "not_found" if error.status_code == 404 else "invalid_request",
-                "message": "Not found." if error.status_code == 404 else "Request not supported.",
-                "retryable": False,
-                "request_id": request_id_of(request.scope),
-            }
-        }
-        return JSONResponse(payload, status_code=error.status_code)
+    async def http_error(request: Request, error: StarletteHTTPException) -> Response:
+        missing = error.status_code == 404
+        return reply(
+            render_error(
+                request.scope,
+                "not_found" if missing else "invalid_request",
+                error.status_code,
+                "Not found." if missing else "Request not supported.",
+                False,
+            )
+        )
 
     @app.exception_handler(Exception)
-    async def unexpected(request: Request, _: Exception) -> JSONResponse:
+    async def unexpected(request: Request, _: Exception) -> Response:
         return respond(request, FailureCode.DEPENDENCY_UNAVAILABLE)

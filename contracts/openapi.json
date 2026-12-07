@@ -28,6 +28,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             }
           },
@@ -37,6 +42,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             }
@@ -48,6 +58,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             }
           },
@@ -57,6 +72,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             }
@@ -68,6 +88,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             }
           },
@@ -77,6 +102,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             }
@@ -146,6 +176,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Unauthorized"
@@ -155,6 +190,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -166,6 +206,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Conflict"
@@ -175,6 +220,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -186,6 +236,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Too Many Requests"
@@ -195,6 +250,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -267,6 +327,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Unauthorized"
@@ -276,6 +341,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -287,6 +357,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Conflict"
@@ -296,6 +371,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -307,6 +387,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Too Many Requests"
@@ -316,6 +401,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -415,6 +505,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Unauthorized"
@@ -424,6 +519,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -435,6 +535,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Conflict"
@@ -444,6 +549,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -455,6 +565,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Too Many Requests"
@@ -464,6 +579,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -519,6 +639,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Unauthorized"
@@ -528,6 +653,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -539,6 +669,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Conflict"
@@ -548,6 +683,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -559,6 +699,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
                 }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
               }
             },
             "description": "Too Many Requests"
@@ -568,6 +713,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             },
@@ -579,6 +729,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             }
@@ -805,6 +960,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
                 }
               }
             }
@@ -1506,7 +1666,7 @@
             "type": "string",
             "title": "Contract Revision",
             "description": "Additive revision within v1.",
-            "default": "1.7"
+            "default": "1.8"
           }
         },
         "additionalProperties": false,
@@ -1633,6 +1793,59 @@
         "type": "object",
         "title": "VisitorContextIn",
         "description": "Carry optional public route and presentation hints from the storefront."
+      },
+      "ProblemOut": {
+        "additionalProperties": false,
+        "description": "RFC 9457 problem details, served only to clients that send `Accept: application/problem+json` (since 1.8).",
+        "properties": {
+          "type": {
+            "description": "`urn:pequeverso:error:<code>`; an opaque stable identifier, not a link.",
+            "pattern": "^urn:pequeverso:error:[a-z_]+$",
+            "title": "Type",
+            "type": "string"
+          },
+          "title": {
+            "description": "Fixed English title per code, never request-specific.",
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "description": "The HTTP status of the response.",
+            "title": "Status",
+            "type": "integer"
+          },
+          "detail": {
+            "description": "English, for developers; same text as `error.message`.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "description": "`urn:request:<request_id>`.",
+            "pattern": "^urn:request:.+$",
+            "title": "Instance",
+            "type": "string"
+          },
+          "code": {
+            "description": "Same value as `error.code`; the stable switch key.",
+            "title": "Code",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "code",
+          "retryable"
+        ],
+        "title": "ProblemOut",
+        "type": "object"
       }
     }
   }

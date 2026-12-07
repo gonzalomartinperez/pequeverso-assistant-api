@@ -70,12 +70,42 @@ jobs:
           output-file: ${{ runner.temp }}/out/${{ matrix.name }}.sbom.cdx.json
           upload-artifact: false
       - name: Record the verified digest (release-candidate.json)
+        # Fails without a SPDX SBOM and SLSA provenance attestation per image manifest, with a
+        # provenance revision other than this commit, or with a sidecar SBOM that does not describe
+        # this archive. Records the SHA-256 of the sidecar SBOM and of the archive.
         run: |
           python3 -m scripts.release_candidate --name "$NAME" --git-sha "$GITHUB_SHA" \
             --archive "$RUNNER_TEMP/out/$NAME.oci.tar" --dockerfile "$DOCKERFILE" \
             --sbom "$RUNNER_TEMP/out/$NAME.sbom.cdx.json" \
             --builder "github-actions ${RUNNER_OS} buildx docker-container" \
             --out "$RUNNER_TEMP/out/release-candidate.json"
+      - name: Vulnerability scan of the archived candidate (Grype; the API candidate gates)
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        with:
+          image: oci-archive:${{ runner.temp }}/out/${{ matrix.name }}.oci.tar
+          config: .grype.yaml
+          # Same policy as the `container` job for the API image. The database images carry upstream
+          # base findings the project does not own: reported here, not blocking (DR-13).
+          fail-build: ${{ matrix.name == 'pequeverso-assistant-api' }}
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
+      - name: Smoke the archived API candidate (the exact bytes, loaded from the archive)
+        if: ${{ matrix.name == 'pequeverso-assistant-api' }}
+        run: |
+          set -euo pipefail
+          # The classic image store cannot read a BuildKit OCI layout (attestation manifests, no
+          # blobs/json); the containerd image store can. Enable it, then load the exact archive.
+          sudo mkdir -p /etc/docker
+          current="$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')"
+          echo "$current" | jq '. + {features: ((.features // {}) + {"containerd-snapshotter": true})}' \
+            | sudo tee /etc/docker/daemon.json >/dev/null
+          sudo systemctl restart docker
+          docker info --format '{{.DriverStatus}}' | grep -q containerd
+          loaded="$(docker load -i "$RUNNER_TEMP/out/$NAME.oci.tar" | sed -n 's/^Loaded image ID: //p')"
+          test -n "$loaded"
+          docker tag "$loaded" "$NAME:candidate"
+          scripts/smoke_container.sh "$NAME:candidate"
       - name: Upload the candidate (CI artifact only)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

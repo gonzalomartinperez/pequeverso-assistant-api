@@ -26,3 +26,9 @@ def test_adr_0013_status_table_matches_the_code() -> None:
         for code in FailureCode
     }
     assert rows == expected
+
+
+def test_every_failure_code_has_a_fixed_title() -> None:
+    from app.presentation.middleware import TITLES
+
+    assert set(TITLES) == {code.value for code in FailureCode} | {"not_found"}

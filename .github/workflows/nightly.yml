@@ -32,8 +32,66 @@ env:
   LANGSMITH_TRACING: "false"
 
 jobs:
+  scorecard-inputs:
+    # The only job with `actions: read` (read-only Actions API, GET only): a fresh 30-day CI-history
+    # report (D4) and the latest consumer-decoders report (P5, P6). A missing input is passed on as
+    # missing, which the scorecard reports as `unmeasured`; it never fails the nightly by itself.
+    name: Scorecard inputs (Actions API, read only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: CI history report (30 days)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/inputs"
+          python3 -m scripts.ci_history collect --repo "$REPO" --days 30 --out "$RUNNER_TEMP/inputs/ci-history.json"
+      - name: Latest consumer-decoders report
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/inputs"
+          # Only develop runs from push or schedule (never a fork or PR run); red runs are kept so a
+          # failing decoder run is not hidden.
+          run_id="$(gh run list --repo "$REPO" --workflow consumer-decoders.yml --branch develop \
+            --limit 30 --json databaseId,conclusion,event,headBranch \
+            --jq '[.[] | select(.headBranch == "develop" and (.event == "push" or .event == "schedule") and (.conclusion == "success" or .conclusion == "failure"))] | first.databaseId // empty')"
+          test -n "$run_id"
+          raw="$RUNNER_TEMP/consumers-raw"
+          mkdir -p "$raw"
+          gh run download "$run_id" --repo "$REPO" --name consumer-decoders --dir "$raw"
+          # The artifact is untrusted input: copy only the one expected regular file, size capped,
+          # into the inputs directory (it can never overwrite ci-history.json).
+          report="$raw/consumer-decoders.json"
+          if [ -f "$report" ] && [ ! -L "$report" ] && [ "$(stat -c %s "$report")" -le 1048576 ]; then
+            cp "$report" "$RUNNER_TEMP/inputs/consumer-decoders.json"
+          else
+            echo "::warning title=scorecard inputs::consumer-decoders.json missing or unexpected; P5 and P6 stay unmeasured"
+          fi
+      - name: Upload the inputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard-inputs
+          path: ${{ runner.temp }}/inputs
+          retention-days: 7
+          if-no-files-found: warn
+
   nightly:
     name: Nightly quality scorecard
+    needs: scorecard-inputs
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -64,13 +122,23 @@ jobs:
         run: |
           uv run --frozen python -m tests.load.sse_load --streams 12 --duration 900 --report "$RUNNER_TEMP/sse-load.json" \
             || echo "::warning title=load::a load threshold was missed; the scorecard fails on it"
+      - name: Download the scorecard inputs (CI history, consumer decoders)
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scorecard-inputs
+          path: ${{ runner.temp }}/inputs
       - name: Scorecard (fails on any regression against ratchets/)
         run: |
+          extra=()
+          [ -f "$RUNNER_TEMP/inputs/ci-history.json" ] && extra+=(--ci-history "$RUNNER_TEMP/inputs/ci-history.json")
+          [ -f "$RUNNER_TEMP/inputs/consumer-decoders.json" ] && extra+=(--consumers "$RUNNER_TEMP/inputs/consumer-decoders.json")
           uv run --frozen python -m scripts.scorecard \
             --coverage "$RUNNER_TEMP/coverage.json" \
             --golden "$RUNNER_TEMP/golden.json" \
             --load "$RUNNER_TEMP/sse-load.json" \
             --generated-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            "${extra[@]}" \
             --out "$RUNNER_TEMP/scorecard.json"
       - name: Upload scorecard and its inputs
         if: ${{ !cancelled() }}

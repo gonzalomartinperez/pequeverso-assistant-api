@@ -234,3 +234,58 @@ def test_refusals_conditional_language_and_published_policy_are_not_execution_cl
     answer: str,
 ) -> None:
     assert check_answer(answer, RULES) == []
+
+
+# --- answer_policy helpers pinned directly (mutation margin) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "code"),
+    [
+        ("US$", "USD"),
+        ("u$s", "USD"),
+        ("USD", "USD"),
+        ("$", "USD"),
+        ("dólares", "USD"),
+        ("Dollars", "USD"),
+        ("EUR", "EUR"),
+        ("€", "EUR"),
+        ("euros", "EUR"),
+        ("BRL", "BRL"),
+        ("R$", "BRL"),
+        ("reales", "BRL"),
+        ("GBP", "GBP"),
+        ("£", "GBP"),
+        ("pounds", "GBP"),
+        ("libras", "GBP"),
+        ("JPY", "JPY"),
+        ("¥", "JPY"),
+        ("yen", "JPY"),
+        ("ars", "ARS"),
+        ("Pesos", "PESOS"),
+    ],
+)
+def test_currency_aliases_normalize_to_iso_codes(raw: str, code: str) -> None:
+    from app.domain.answer_policy import _currency
+
+    assert _currency(raw) == code
+
+
+@pytest.mark.parametrize(
+    ("candidate", "key"),
+    [
+        ("pequeverso.com", "https://pequeverso.com/"),
+        ("https://Pequeverso.com/Kit?a=1#x", "https://pequeverso.com/Kit?a=1#x"),
+        ("HTTPS://pequeverso.com/a.", "https://pequeverso.com/a"),
+        ("http://pequeverso.com/", None),
+        ("https://user@pequeverso.com/", None),
+        ("https://user:pw@pequeverso.com/", None),
+        ("https://pequeverso.com:8443/", None),
+        ("https://pequeverso.com:99999/", None),
+        ("https:///x", None),
+    ],
+)
+def test_url_key_normalizes_or_rejects(candidate: str, key: str | None) -> None:
+    from app.domain.answer_policy import _url_key
+
+    assert _url_key(candidate) == key
