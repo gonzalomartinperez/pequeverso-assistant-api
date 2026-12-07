@@ -78,3 +78,40 @@ groups:
         annotations:
           summary: HTTP 5xx error budget burning at more than 6x
           description: SLO-ERRORS in docs/reference/slo.md; HTTP 200 SSE run failures are not counted here.
+  - name: pequeverso-assistant-api-streaming
+    interval: 30s
+    rules:
+      # p95 of the streaming SLIs exported by the API (docs/reference/slo.md). Percentile objectives are
+      # not budgeted; a sustained breach with traffic raises a warning. No traffic or a failed scrape yields
+      # no samples (NaN), so these stay silent and PequeversoApiScrapeUnavailable covers the scrape.
+      - record: pequeverso:sse_first_event_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(pequeverso_sse_first_event_seconds_bucket{job="pequeverso-assistant-api"}[5m])))
+      - record: pequeverso:sse_first_delta_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(pequeverso_sse_first_delta_seconds_bucket{job="pequeverso-assistant-api"}[5m])))
+      - record: pequeverso:sse_event_gap_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(pequeverso_sse_event_gap_seconds_bucket{job="pequeverso-assistant-api"}[5m])))
+      # Streams that reach their first frame per second; the minimum-traffic floor (0.02/s, about 6 streams
+      # in 5 minutes) keeps a single slow stream from paging. Streams that never emit a frame are censored.
+      - record: pequeverso:sse_streams:rate_5m
+        expr: sum(rate(pequeverso_sse_first_event_seconds_count{job="pequeverso-assistant-api"}[5m]))
+      - alert: PequeversoApiStreamingTtfeSlow
+        expr: pequeverso:sse_first_event_seconds:p95_5m > 1.5 and pequeverso:sse_streams:rate_5m > 0.02
+        for: 10m
+        labels: {severity: warning, slo: SLO-TTFE}
+        annotations:
+          summary: p95 time to first SSE event above 1.5 seconds
+          description: SLO-TTFE in docs/reference/slo.md; computed from pequeverso_sse_first_event_seconds.
+      - alert: PequeversoApiStreamingTtfdSlow
+        expr: pequeverso:sse_first_delta_seconds:p95_5m > 2.5 and pequeverso:sse_streams:rate_5m > 0.02
+        for: 10m
+        labels: {severity: warning, slo: SLO-TTFD}
+        annotations:
+          summary: p95 time to first visible text delta above 2.5 seconds
+          description: SLO-TTFD in docs/reference/slo.md; computed from pequeverso_sse_first_delta_seconds.
+      - alert: PequeversoApiStreamingGapSlow
+        expr: pequeverso:sse_event_gap_seconds:p95_5m > 0.5 and pequeverso:sse_streams:rate_5m > 0.02
+        for: 10m
+        labels: {severity: warning, slo: SLO-GAP}
+        annotations:
+          summary: p95 gap between consecutive SSE events above 0.5 seconds
+          description: SLO-GAP in docs/reference/slo.md; computed from pequeverso_sse_event_gap_seconds.
