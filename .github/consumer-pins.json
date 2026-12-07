@@ -1,0 +1,6 @@
+{
+  "_comment": "Read-only consumer checkouts for tests/js/consumer-decoders.mts. Bump a sha only after reading the consumer diff; a sha here never authorises editing the consumer. known_gaps lists decoder cases that fail on purpose-visible terms: the job warns on them and fails when one starts to pass.",
+  "storefront": {"repository": "gonzalomartinperez/pequeverso", "sha": "0798218f9e530be8058731372188d42162cdc010"},
+  "backoffice": {"repository": "gonzalomartinperez/pequeverso-assistant-backoffice", "sha": "d3696f2cca50730d1fddfb38cd0a66618175ea20"},
+  "known_gaps": []
+}

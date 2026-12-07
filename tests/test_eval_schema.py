@@ -123,3 +123,29 @@ def test_payment_refusal_needs_its_notice() -> None:
 
 def test_clock_offsets_near_the_stale_boundary_are_rejected() -> None:
     assert any("0 (fresh) or above" in p for p in _problems(_with(0, clock_offset_days=7)))
+
+
+# --- quarantine deadlines are real dates ----------------------------------------------------------
+
+
+def _quarantined(deadline: str, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    from datetime import date
+
+    monkeypatch.setattr(schema, "_today", lambda: date(2026, 12, 10))
+    return _problems(
+        _with(0, status="quarantined", owner="agent", deadline=deadline, status_reason="x")
+    )
+
+
+def test_a_quarantine_deadline_must_be_an_iso_date(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert any("not an ISO date" in p for p in _quarantined("soon", monkeypatch))
+    assert any("not an ISO date" in p for p in _quarantined("2026-13-40", monkeypatch))
+    assert any("not an ISO date" in p for p in _quarantined("20261211", monkeypatch))
+
+
+def test_an_expired_quarantine_fails_and_the_deadline_day_still_passes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert any("quarantine expired" in p for p in _quarantined("2026-12-09", monkeypatch))
+    assert _quarantined("2026-12-10", monkeypatch) == []
+    assert _quarantined("2026-12-11", monkeypatch) == []

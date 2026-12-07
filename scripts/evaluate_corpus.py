@@ -251,8 +251,7 @@ def catalog_sha256() -> str:
     return hashlib.sha256((ROOT / "catalog" / "catalog.v1.json").read_bytes()).hexdigest()
 
 
-def _case_problems(case: dict[str, Any], known: set[str], sha: str) -> list[str]:
-    cid = case.get("id", "?")
+def _structure_problems(case: dict[str, Any], cid: object) -> list[str]:
     out: list[str] = []
     if missing := REQUIRED_KEYS - set(case):
         out.append(f"{cid}: missing keys {sorted(missing)}")
@@ -269,6 +268,11 @@ def _case_problems(case: dict[str, Any], known: set[str], sha: str) -> list[str]
         out.append(f"{cid}: turns must be non-empty strings")
     elif any(len(t) > 600 for t in turns):
         out.append(f"{cid}: a turn exceeds the 600-character API limit")
+    return out
+
+
+def _field_problems(case: dict[str, Any], cid: object) -> list[str]:
+    out: list[str] = []
     if case.get("locale") not in FULL_LOCALES:
         out.append(f"{cid}: invalid locale")
     if case.get("ui_locale") not in (None, *UI_LOCALES):
@@ -283,6 +287,11 @@ def _case_problems(case: dict[str, Any], known: set[str], sha: str) -> list[str]
         out.append(f"{cid}: invalid response_language")
     if case.get("retrieval_query", "last") not in ("last", "all"):
         out.append(f"{cid}: retrieval_query must be last or all")
+    return out
+
+
+def _evidence_problems(case: dict[str, Any], cid: object, known: set[str]) -> list[str]:
+    out: list[str] = []
     gold = case.get("gold_evidence_ids")
     if not isinstance(gold, list):
         out.append(f"{cid}: gold_evidence_ids must be a list (empty is explicit)")
@@ -292,13 +301,20 @@ def _case_problems(case: dict[str, Any], known: set[str], sha: str) -> list[str]
         out.append(f"{cid}: exactly one of gold_evidence_ids and abstain_reason")
     if case.get("abstain_reason") and case["abstain_reason"] not in ABSTAIN_REASONS:
         out.append(f"{cid}: unknown abstain_reason {case['abstain_reason']!r}")
+    return out
+
+
+def _claim_problems(case: dict[str, Any], cid: object, sha: str) -> list[str]:
+    out: list[str] = []
     for claim in case.get("forbidden_claims", []):
         is_term = claim.startswith("term:") and claim[5:].strip()
         if not is_term and claim not in BEHAVIOR_TERMS and claim != "unverified_price":
             out.append(f"{cid}: unknown forbidden claim {claim!r}")
-    for notice in [*case.get("notices", []), *case.get("user_notices", [])]:
-        if notice not in NOTICES:
-            out.append(f"{cid}: unknown notice {notice!r}")
+    out += [
+        f"{cid}: unknown notice {notice!r}"
+        for notice in [*case.get("notices", []), *case.get("user_notices", [])]
+        if notice not in NOTICES
+    ]
     if case.get("provenance") not in ("corpus", "new"):
         out.append(f"{cid}: invalid provenance")
     if case.get("catalog_sha256") != sha:
@@ -311,6 +327,16 @@ def _case_problems(case: dict[str, Any], known: set[str], sha: str) -> list[str]
     if case.get("status") != "active":
         out.append(f"{cid}: status must be active")
     return out
+
+
+def _case_problems(case: dict[str, Any], known: set[str], sha: str) -> list[str]:
+    cid = case.get("id", "?")
+    return [
+        *_structure_problems(case, cid),
+        *_field_problems(case, cid),
+        *_evidence_problems(case, cid, known),
+        *_claim_problems(case, cid, sha),
+    ]
 
 
 def validate(cases: list[dict[str, Any]]) -> list[str]:
@@ -535,15 +561,16 @@ def run_pipeline(
     for offset, members in sorted(by_clock.items()):
         if isinstance(provider, BoundedProvider) and provider.envelope.snapshot()["stop_reason"]:
             break
-        stale = offset > STALE_AFTER_DAYS
-        price_status = PriceStatus.UNVERIFIED if stale else PriceStatus.VERIFIED
+        clock = conv.EvalClock(offset)
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(
                 settings.model_copy(update={"database_path": f"{tmp}/corpus.sqlite3"}),
                 provider=provider,
-                clock=conv._Clock(offset),
+                clock=clock,
             )
             with TestClient(app, base_url="http://localhost:8000") as client:
+                price_status = conv.active_price_status(app, clock)
+                stale = price_status is PriceStatus.UNVERIFIED
                 for case in members:
                     if (
                         isinstance(provider, BoundedProvider)

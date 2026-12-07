@@ -87,7 +87,7 @@ The owner delegated every open decision to the planner (`owner-decisions.md`, De
 | PVA-D1 | English share of the golden set | Resolved (delegated, 2026-11-09): English is 5% (3 items), a politeness and language-switch block that verifies a polite Spanish reply (OD-32); revisit only if English traffic appears after activation |
 | PVA-D11 | Run the ruleset script to require `ci-gate` | Resolved (delegated, 2026-11-09): Do it after the first green `ci-gate` run (M1.4) |
 | Ecosystem E1, E2, E5, E11 | central standards repo, Dependabot sandbox, release-please location, eval spend and labelling | Resolved (delegated, 2026-11-09): follow `ecosystem.md` section 19 (DR-03 creates `engineering-standards`) |
-| Also owner-only | Dependabot security updates off, private vulnerability reporting on, GitHub App for release-please, promotion to `main`, VPS purchase | Covered by owner inputs (2) and (3) above; the planner prepares each, the owner performs it when the roadmap reaches the item |
+| Also owner-only | Dependabot security updates off, private vulnerability reporting on, promotion to `main`, VPS purchase | Covered by owner inputs (2) and (3) above; the planner prepares each, the owner performs it when the roadmap reaches the item |
 
 ## 7. Index of files
 
