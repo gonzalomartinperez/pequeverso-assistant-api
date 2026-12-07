@@ -55,6 +55,9 @@ entry below predates this format and is kept as written.
   outside bootstrap).
 - One `ci.yml` with change classification and the `ci-gate` aggregate; weekly grouped dependency
   updates (master plan M1).
+- CI wall time (gap lane C, D4): `container` and `database` no longer wait for `static`; a short
+  `coverage` job joins the static and database coverage data. No gate was removed; `ci-gate` and
+  `checks` are unchanged.
 
 ### Security
 

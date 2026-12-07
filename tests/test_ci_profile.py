@@ -22,28 +22,37 @@ NAMES = {
     "static": "Static checks",
     "database": "Database tests",
     "container": "Container verification",
+    "coverage": "Combined coverage",
     "checks": "checks",
 }
 REUSABLE = ("classify", "docs", "security")
-GATED = ("docs", "security", "workflows", "secrets", "static", "database", "container")
+GATED = (
+    "docs",
+    "security",
+    "workflows",
+    "secrets",
+    "static",
+    "database",
+    "container",
+    "coverage",
+)
 NEEDS = {
     "workflows": ["classify"],
     "secrets": ["classify"],
     "static": ["classify"],
-    "database": ["classify", "static"],
-    "container": ["classify", "static"],
+    "database": ["classify"],
+    "container": ["classify"],
+    "coverage": ["classify", "static", "database"],
     "checks": ["ci-gate"],
 }
 STANDARDS = "gonzalomartinperez/engineering-standards/"
 SELECTED = "contains(fromJSON(needs.classify.outputs.jobs), '{}')"
 IFS = {
-    **{key: SELECTED.format(key) for key in ("workflows", "secrets", "static")},
     **{
-        key: "${{ !cancelled() && !failure() && needs.static.result == 'success' && "
-        + SELECTED.format(key)
-        + " }}"
-        for key in ("database", "container")
+        key: SELECTED.format(key)
+        for key in ("workflows", "secrets", "static", "database", "container")
     },
+    "coverage": "${{ !cancelled() && !failure() && " + SELECTED.format("database") + " }}",
     "checks": "always()",
 }
 PROFILE = ROOT / ".github/ci-profile.json"
@@ -80,6 +89,8 @@ COMMANDS = {
         "scripts.smoke_graph_runtime",
         "--with-index-jobs --with-evaluation-tests",
         "uv run coverage run -m scripts.smoke_graph_runtime",
+    ],
+    "coverage": [
         "coverage combine",
         "--floor branch_floor",
     ],
@@ -145,7 +156,11 @@ def validate(value):
             assert not step.get("continue-on-error")
             if "uses" in step:
                 assert re.fullmatch(r"[\w./-]+@[a-f0-9]{40}", step["uses"])
-                assert "upload-artifact" not in step["uses"] or key in {"container", "static"}
+                assert "upload-artifact" not in step["uses"] or key in {
+                    "container",
+                    "static",
+                    "database",
+                }
                 assert "trivy" not in step["uses"]
             if step.get("uses", "").startswith("actions/checkout@"):
                 assert step["with"]["persist-credentials"] is False
