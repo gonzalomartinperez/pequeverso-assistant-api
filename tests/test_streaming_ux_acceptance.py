@@ -53,11 +53,13 @@ def _frames(chunk: bytes) -> list[dict[str, object]]:
 async def _collect(run: Run, *, progress: bool, on_chunk: object = None) -> list[tuple[str, bytes]]:
     """Return ('comment' | 'event', chunk) pairs in arrival order."""
     seen: list[tuple[str, bytes]] = []
-    async for chunk in sse_body(run, FixedClock(), HEARTBEAT, progress=progress):
-        kind = "comment" if chunk.startswith(b":") else "event"
-        seen.append((kind, chunk))
-        if callable(on_chunk):
-            on_chunk(kind, chunk)
+    # A regression that withholds a frame fails after 5 s instead of hanging the suite.
+    async with asyncio.timeout(5):
+        async for chunk in sse_body(run, FixedClock(), HEARTBEAT, progress=progress):
+            kind = "comment" if chunk.startswith(b":") else "event"
+            seen.append((kind, chunk))
+            if callable(on_chunk):
+                on_chunk(kind, chunk)
     return seen
 
 
@@ -76,10 +78,11 @@ def test_keep_alive_fills_silence_and_is_never_an_event() -> None:
     kinds = [kind for kind, _ in seen]
     first_comment = kinds.index("comment")
     assert kinds[0] == "event"  # run.started goes out immediately, before any keep-alive
-    assert kinds[first_comment + 1 :].count("event") >= 1  # the delta only follows a keep-alive
+    assert kinds[first_comment + 1] == "event"  # the delta is the next frame after the keep-alive
     assert all(chunk == b": keep-alive\n\n" for kind, chunk in seen if kind == "comment")
     parsed = [event for kind, chunk in seen if kind == "event" for event in _frames(chunk)]
     assert [event["type"] for event in parsed][-2:] == ["message.delta", "run.failed"]
+    assert parsed[1]["type"] == "message.delta"  # nothing sits between run.started and the delta
     # Sequence numbers are contiguous: keep-alives never consume one.
     assert [event["sequence"] for event in parsed] == list(range(len(parsed)))
 
@@ -114,7 +117,7 @@ def test_progress_frames_are_delivered_while_the_answer_is_still_blocked() -> No
     assert after[0] == "message.delta"  # progress never held the answer back
 
 
-def test_progress_is_dropped_without_opt_in_and_does_not_delay_events() -> None:
+def test_progress_is_dropped_without_opt_in_and_sequences_stay_contiguous() -> None:
     script: list[RunEvent | asyncio.Event] = [
         RunStarted("run_ux_acceptance", None),
         RunProgress("reading"),
@@ -123,6 +126,8 @@ def test_progress_is_dropped_without_opt_in_and_does_not_delay_events() -> None:
     seen = asyncio.run(_collect(ScriptedRun(script), progress=False))
     types = [event["type"] for kind, chunk in seen if kind == "event" for event in _frames(chunk)]
     assert types == ["run.started", "message.delta", "run.failed"]
+    sequences = [e["sequence"] for k, c in seen if k == "event" for e in _frames(c)]
+    assert sequences == [0, 1, 2]  # the dropped progress event spent no sequence number
 
 
 def test_a_stream_that_ends_without_a_terminal_event_gets_one() -> None:
@@ -133,8 +138,9 @@ def test_a_stream_that_ends_without_a_terminal_event_gets_one() -> None:
     assert last["type"] == "run.failed" and last["code"] == "generation_failed"
 
 
-def test_first_visible_text_and_gaps_use_event_times_not_keep_alives() -> None:
-    # Monotonic arrival times of data events on a fake clock; keep-alives are not data events.
+def test_synthetic_timeline_is_judged_by_the_live_and_nightly_helpers() -> None:
+    # Not the real stream: arrival times of data events on a synthetic monotonic timeline,
+    # judged by the helpers the live lane and the nightly load use. Keep-alives are not data events.
     started = 100.0
     arrivals = [100.4, 100.9, 101.2]  # run.started, empty delta, first visible delta
     first_event, gaps = event_timings(started, arrivals)
