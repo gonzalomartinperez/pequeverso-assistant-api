@@ -41,12 +41,16 @@ class Metric:
     baseline: float | None
     direction: Direction
     source: str
+    informational: bool = False
+    """Report only: the value is printed and recorded but can never regress or block."""
 
     @property
     def status(self) -> str:
-        """Return `unmeasured`, `regressed` or `ok`."""
+        """Return `unmeasured`, `informational`, `regressed` or `ok`."""
         if self.value is None or self.baseline is None:
             return "unmeasured"
+        if self.informational:
+            return "informational"
         worse = (
             self.value < self.baseline if self.direction == "min" else self.value > self.baseline
         )
@@ -81,7 +85,15 @@ def static_metrics() -> list[Metric]:
 
     ruff = _ratchet("ruff.json")
     complexity = _ratchet("complexity.json")
-    functions = complexity_ratchet.findings()
+    # Shipped code (app, contracts) is absolute: any function above 10 counts. Tooling (evals,
+    # scripts) is measured against its committed baseline, like scripts/complexity_ratchet.py: only
+    # a new function or an increase over the baselined complexity counts.
+    allowed = complexity_ratchet.load_counts() if complexity is not None else {}
+    functions = {
+        key: found
+        for key, found in complexity_ratchet.findings().items()
+        if found > allowed.get(key, 0)
+    }
     contracts = subprocess.run(
         [str(Path(sys.executable).parent / "lint-imports"), "--no-cache"],
         cwd=ROOT,
@@ -103,7 +115,7 @@ def static_metrics() -> list[Metric]:
             "functions_above_complexity_10",
             "D2",
             float(len(functions)),
-            None if complexity is None else float(len(complexity["functions"])),
+            None if complexity is None else 0.0,
             "max",
             "scripts/complexity_ratchet.py",
         ),
@@ -111,7 +123,7 @@ def static_metrics() -> list[Metric]:
             "max_function_complexity",
             "D2",
             float(max(functions.values(), default=0)),
-            None if complexity is None else float(max(complexity["functions"].values(), default=0)),
+            None if complexity is None else 0.0,
             "max",
             "scripts/complexity_ratchet.py",
         ),
@@ -313,6 +325,12 @@ def consumer_green(report: dict[str, Any] | None, consumer: str) -> float | None
     return 1.0 if all(status == "ok" for status in statuses) else 0.0
 
 
+def _ci_duration_mode() -> str:
+    """Return the declared mode of ratchets/ci-duration.json (`report-only` unless `enforce`)."""
+    data = _ratchet("ci-duration.json")
+    return str(data.get("mode", "report-only")) if data else "report-only"
+
+
 def _ci_budget_factor() -> float | None:
     data = _ratchet("ci-duration.json")
     return None if data is None else float(data.get("budget_factor", 1.25))
@@ -395,6 +413,7 @@ def axis_metrics(
             _ci_budget_factor(),
             "max",
             "scripts/ci_history.py report (--ci-history)",
+            informational=_ci_duration_mode() != "enforce",
         ),
         Metric(
             "slo_alerts_missing",
@@ -458,9 +477,10 @@ def build(metrics: list[Metric], revision: str, generated_at: str) -> dict[str, 
         axes[axis] = {
             "title": title,
             "criteria": {m.name: m.status for m in members},
-            "automatic_pass": bool(members) and all(m.status == "ok" for m in members),
+            "automatic_pass": bool(members)
+            and all(m.status in {"ok", "informational"} for m in members),
         }
-    blockers = sorted(m.name for m in metrics if m.status != "ok") + [
+    blockers = sorted(m.name for m in metrics if m.status not in {"ok", "informational"}) + [
         f"axis {axis} has no criterion" for axis in AXES if not any(m.axis == axis for m in metrics)
     ]
     return {

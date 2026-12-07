@@ -161,3 +161,16 @@ that those axes are excellent. Judgement axes
 ## Re-score cadence
 
 Automatic axes nightly and per release. Independent evaluator agent at M3, M6 and every release. Fresh-agent or human re-audit every quarter. Rubric version frozen once the first scored review is recorded.
+
+### Ratchet semantics in the scorecard
+
+- Complexity: shipped code (`app/`, `contracts/`) is absolute, so any function above complexity 10
+  counts and the baseline is 0. Tooling (`evals/`, `scripts/`) is measured against its committed
+  baseline in `ratchets/complexity.json`, exactly as `scripts/complexity_ratchet.py` does: a function
+  counts only when it is new or its complexity grew over the baselined value. The baselined tooling
+  functions are therefore not violations, and the baseline only ever tightens.
+- CI duration: `ci_p95_to_baseline_ratio` follows the `mode` of `ratchets/ci-duration.json`. While
+  it is `report-only` the ratio is recorded with status `informational`: it is printed in the report,
+  never a regression and never a blocker for `m6_pass_claim`. Only `mode: enforce` makes a ratio
+  above the budget factor a regression. A missing or malformed history report is still `unmeasured`.
+

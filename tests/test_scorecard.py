@@ -325,6 +325,7 @@ def test_ci_history_ratio_uses_the_worst_baselined_workflow(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     baseline = {
+        "mode": "enforce",
         "budget_factor": 1.25,
         "workflows": {
             "ci": {"duration_p95_seconds": 100.0},
@@ -487,6 +488,13 @@ def test_main_stays_green_with_unmeasured_axes_and_fails_on_a_regressed_ci_ratio
         }
     }
     history = _write(tmp_path, "h.json", slow)
+    # The committed baseline is report-only: the ratio is informational, never a regression.
+    assert scorecard.main(["--ci-history", str(history), "--out", str(out)]) == 0
+    document = json.loads(out.read_text(encoding="utf-8"))
+    assert document["metrics"]["ci_p95_to_baseline_ratio"]["status"] == "informational"
+    assert "ci_p95_to_baseline_ratio" not in document["regressions"]
+    assert "ci_p95_to_baseline_ratio" not in document["m6_pass_claim"]["blockers"]
+    monkeypatch.setattr(scorecard, "_ci_duration_mode", lambda: "enforce")
     assert scorecard.main(["--ci-history", str(history), "--out", str(out)]) == 1
     assert "ci_p95_to_baseline_ratio" in json.loads(out.read_text(encoding="utf-8"))["regressions"]
 
@@ -526,3 +534,33 @@ def test_the_consumer_run_selection_filter_ignores_forks_prs_and_cancelled_runs(
         [jq, "-r", expression.group(1)], input="[]", capture_output=True, text=True, check=True
     )
     assert none.stdout.strip() == ""
+
+
+def test_complexity_metrics_compare_tooling_against_its_baseline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scripts import complexity_ratchet
+
+    baseline = {"scripts/old.py::big": 13, "app/x.py::shipped": 11}
+    monkeypatch.setattr(complexity_ratchet, "load_counts", lambda: baseline)
+    real = scorecard._ratchet
+    monkeypatch.setattr(
+        scorecard,
+        "_ratchet",
+        lambda name: {"functions": {}, "tooling": {}} if name == "complexity.json" else real(name),
+    )
+
+    def run(found: dict[str, int]) -> dict[str, float | None]:
+        monkeypatch.setattr(complexity_ratchet, "findings", lambda: found)
+        monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+        metrics = {m.name: m for m in scorecard.static_metrics()}
+        return {
+            "count": metrics["functions_above_complexity_10"].value,
+            "max": metrics["max_function_complexity"].value,
+        }
+
+    # Baselined tooling at the same complexity is not a violation.
+    assert run({"scripts/old.py::big": 13}) == {"count": 0.0, "max": 0.0}
+    # A new tooling function, an increase, and any shipped function above the baseline all count.
+    assert run({"scripts/old.py::big": 14, "scripts/new.py::f": 11}) == {"count": 2.0, "max": 14.0}
+    assert run({"app/y.py::z": 12}) == {"count": 1.0, "max": 12.0}
