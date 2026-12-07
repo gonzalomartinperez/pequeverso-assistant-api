@@ -120,20 +120,33 @@ No axis reaches 95 except D1; the exit needs the owner (labels, live spend, VPS)
 
 ## Ratchets (`ratchets/`, only tighten; loosening needs an ADR and the owner)
 
-| File | Holds | Starting value |
-|---|---|---|
-| `complexity.json` | `file::function` to complexity for every function above 10 | 19 entries |
-| `ruff.json` | findings per rule code | from `audit/ruff-ecosystem-families.txt`, reduced to 0 by M4 |
-| `coverage.json` | branch floor, diff floor | 76 (local) then combined value until the M4 exit (2026-12-11); 85 from PVA-M4.12; 90 diff |
-| `mutation.json` | score per scoped module | from the M2 baseline |
-| `retrieval.json` | recall@3, @5, @10, MRR per family and language | `audit/recall-at-k.txt` |
-| `golden.json` | per-item and per-stratum pass state (100%) | set at M2.5 |
-| `perf.json` | latency, TTFT, tokens, cost per answer, benchmark timings | from the first live and load runs |
-| `image.json` | size, findings by severity | from M1.7 |
-| `contracts.json` | operation count, schema hashes | from M3.1 |
-| `docs.json` | broken links 0, stale counts 0, README headings | M1 and M3 |
-| `ci-duration.json` | p50 and p95 of the last 30 runs | M1 baseline |
-| `guards.json` | architecture violations (0) | M2.2 |
+| File | Holds | Starting value | State (2026-12-05) |
+|---|---|---|---|
+| `complexity.json` | `file::function` to complexity for every function above 10 | 19 entries | exists |
+| `ruff.json` | findings per rule code | from `audit/ruff-ecosystem-families.txt`, reduced to 0 by M4 | exists |
+| `coverage.json` | branch floor, diff floor | 76 (local) then combined value until the M4 exit (2026-12-11); 85 from PVA-M4.12; 90 diff | exists |
+| `mutation.json` | score per scoped module | from the M2 baseline | exists |
+| `retrieval.json` | recall@3, @5, @10, MRR per family and language | `audit/recall-at-k.txt` | exists |
+| `golden.json` | per-item and per-stratum pass state (100%) | set at M2.5 | exists |
+| `perf.json` | latency, TTFT, tokens, cost per answer, benchmark timings | from the first live and load runs | exists |
+| `image.json` | size, findings by severity | from M1.7 | not created (image gates run in CI; no ratchet file) |
+| `contracts.json` | operation count, schema hashes | from M3.1 | not created (contracts.export --check and oasdiff gate instead) |
+| `docs.json` | broken links 0, stale counts 0, README headings | M1 and M3 | not created (docs_numbers --check and lychee gate instead) |
+| `ci-duration.json` | p50 and p95 of the last 30 runs | M1 baseline | exists (report-only; added with the CI history collector) |
+| `guards.json` | architecture violations (0) | M2.2 | not created (tests/test_architecture.py and import-linter enforce zero) |
+
+## Automatic scorecard coverage and the M6 claim (2026-12-05)
+
+`scripts/scorecard.py` now reports a criterion for every axis (D1 to D8, P1 to P6). Axes without a
+real automatic input yet carry an explicit `unmeasured` criterion (D5 open security alerts, P1
+error-contract cases, P5 and P6 consumer decoder jobs) and nothing is estimated. `scorecard.json`
+has `m6_pass_claim`: `allowed` is true only when no criterion is unmeasured or regressed and every
+axis has one; otherwise `blockers` lists them. Until it is true, no document may claim that M6
+passes on automatic evidence. The D4 criterion (a CI-duration baseline file lists workflows) and the D7 criterion (a burn-rate
+alert rule exists in `deploy/monitoring/alerts.yml`) are existence checks only: they show the
+artifact is there, not that CI is fast or that alerts fire. An allowed claim therefore means "no
+automatic criterion is missing or regressed", never that those axes are excellent. Judgement axes
+(message quality review, CRO) are scored by the independent evaluator, never here.
 
 ## Re-score cadence
 

@@ -1,0 +1,90 @@
+name: consumer-decoders
+
+# Consumer decoder check (T18): the real decoders of the storefront (SSE events) and the backoffice
+# (ops summary) read this repository's published contract examples. Both consumers are read-only
+# checkouts at the SHAs pinned in .github/consumer-pins.json; this workflow never writes to them,
+# never edits them and uses no token beyond the default read-only one (both repositories are
+# public). Not part of `ci-gate`: a red run here is a contract-parity signal, not a merge gate.
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/consumer-decoders.yml"
+      - ".github/consumer-pins.json"
+      - "tests/js/consumer-decoders.mts"
+      - "contracts/**"
+  push:
+    branches: [develop]
+    paths:
+      - "contracts/**"
+      - ".github/consumer-pins.json"
+  schedule:
+    - cron: "43 6 * * 3" # Wednesdays, 06:43 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: consumer-decoders-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  decoders:
+    name: Consumer decoders at pinned SHAs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the pins
+        id: pins
+        run: |
+          set -euo pipefail
+          for key in storefront backoffice; do
+            repo="$(jq -r ".$key.repository" .github/consumer-pins.json)"
+            sha="$(jq -r ".$key.sha" .github/consumer-pins.json)"
+            [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::bad $key repository"; exit 1; }
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad $key sha"; exit 1; }
+          done
+          {
+            echo "storefront_repo=$(jq -r .storefront.repository .github/consumer-pins.json)"
+            echo "storefront_sha=$(jq -r .storefront.sha .github/consumer-pins.json)"
+            echo "backoffice_repo=$(jq -r .backoffice.repository .github/consumer-pins.json)"
+            echo "backoffice_sha=$(jq -r .backoffice.sha .github/consumer-pins.json)"
+          } >> "$GITHUB_OUTPUT"
+      - name: Storefront at the pinned SHA (read-only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pins.outputs.storefront_repo }}
+          ref: ${{ steps.pins.outputs.storefront_sha }}
+          path: consumers/storefront
+          persist-credentials: false
+      - name: Backoffice at the pinned SHA (read-only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.pins.outputs.backoffice_repo }}
+          ref: ${{ steps.pins.outputs.backoffice_sha }}
+          path: consumers/backoffice
+          persist-credentials: false
+      - name: Setup Node (fleet pin in .nvmrc)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Decode every published example with the consumers' own decoders
+        run: |
+          node tests/js/consumer-decoders.mts \
+            --storefront consumers/storefront --backoffice consumers/backoffice \
+            --report "$RUNNER_TEMP/consumer-decoders.json"
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: consumer-decoders
+          path: ${{ runner.temp }}/consumer-decoders.json
+          retention-days: 30
+          if-no-files-found: warn

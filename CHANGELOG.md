@@ -11,6 +11,10 @@ entry below predates this format and is kept as written.
 
 ### Added
 
+- Scorecard (gap lane C): a criterion for every axis, explicit `unmeasured` markers, and an
+  `m6_pass_claim` field that stays blocked while anything is unmeasured or regressed. Also in this
+  lane (separate PRs): real skill activation evals and a package-specific licence allowlist
+  (ADR-0015 enforced), and a CI-history collector with a relative perf ratchet.
 - Assistant v2 groundwork, all off and unwired: the `MemoryStore` port with an in-memory adapter and
   the `Flags` port (ADR-0021), a block builder from the catalog snapshot, and a prompt-prefix
   byte-stability test. A glossary in `docs/reference/glossary.md`.
@@ -34,6 +38,9 @@ entry below predates this format and is kept as written.
 
 ### Changed
 
+- Docs truth sweep: runtime baseline versions match `pyproject.toml`, the CI reference states the
+  README check is enabled, RESUME and the plan README no longer require release-please (ADR-0018),
+  and the progress ecosystem row shows M6.
 - Architecture and typing (master plan M4), no behaviour change: no function above McCabe 10
   (`create_app`, `fail_closed`, `ChatService`, `finalize` and others split into named steps);
   import-linter is the authoritative layer guard (11 contracts, empty baseline, ADR-0011); the ruff
