@@ -88,6 +88,7 @@ def run_items(
                     ]
                     gates: list[str] = []
                     final: dict[str, Any] | None = None
+                    finals: list[dict[str, Any] | None] = []
                     user_notices: set[str] = set()
                     for turn_index, turn in enumerate(item["turns"]):
                         counter += 1
@@ -103,10 +104,12 @@ def run_items(
                             user_notices = set(started["user_message"]["notices"])
                         completed = [e for e in events if e["type"] == "message.completed"]
                         final = completed[0]["message"] if completed else None
+                        finals.append(final)
                     errors = getattr(provider, "errors", {}).pop(item["id"], [])
                     context = graders.GradeContext(
                         item=item,
                         final=final,
+                        earlier_finals=tuple(finals[:-1]),
                         stale=stale,
                         user_notices=frozenset(user_notices),
                         gates=(*errors, *gates),

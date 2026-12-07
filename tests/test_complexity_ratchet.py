@@ -121,3 +121,48 @@ def test_raising_the_committed_baseline_fails_against_the_base(
     assert complexity_ratchet.against_base("BASE") == [
         "app/a.py::f: complexity ratchet raised from 11 to 12 against the base"
     ]
+
+
+def test_shipped_code_baseline_stays_zero_and_tooling_has_its_own_section() -> None:
+    data = json.loads(complexity_ratchet.COUNTS.read_text(encoding="utf-8"))
+    assert data["functions"] == {}
+    assert data["tooling"]
+    assert all(key.split("/")[0] in complexity_ratchet.TOOLING for key in data["tooling"])
+
+
+def test_the_ratchet_scans_evals_and_scripts() -> None:
+    assert {"evals", "scripts"} <= set(complexity_ratchet.TOOLING)
+    assert any(key.startswith("scripts/") for key in complexity_ratchet.findings())
+
+
+def test_split_validators_stay_under_the_threshold() -> None:
+    keys = complexity_ratchet.findings()
+    assert "evals/schema.py::_item_problems" not in keys
+    assert "scripts/evaluate_corpus.py::_case_problems" not in keys
+
+
+def test_a_base_without_the_tooling_section_does_not_flag_its_first_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counts = tmp_path / "complexity.json"
+    counts.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "max_complexity": 10,
+                "functions": {},
+                "tooling": {"scripts/x.py::f": 12},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(complexity_ratchet, "COUNTS", counts)
+
+    class Shown:
+        returncode = 0
+        stdout = json.dumps({"functions": {}})
+
+    monkeypatch.setattr(complexity_ratchet.subprocess, "run", lambda *a, **k: Shown())
+    assert complexity_ratchet.against_base("BASE") == []
+    Shown.stdout = json.dumps({"functions": {}, "tooling": {}})
+    assert complexity_ratchet.against_base("BASE") != []
