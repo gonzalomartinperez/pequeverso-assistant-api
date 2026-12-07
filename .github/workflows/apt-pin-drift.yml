@@ -1,0 +1,37 @@
+name: apt-pin-drift
+
+# Report-only (never blocks a merge): warns when an exact apt pin in infra/docker/app/Dockerfile is no
+# longer available in the Debian suite of the base image or its -security pocket, before the next
+# image build fails on it (PRs #193 and #203 were halted that way). Read-only HTTP GETs of public
+# Packages indexes; no secrets, no token beyond the default read-only one.
+on:
+  schedule:
+    - cron: "11 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/apt-pin-drift.yml"
+      - "scripts/apt_pin_drift.py"
+      - "infra/docker/app/Dockerfile"
+
+permissions: {}
+
+concurrency:
+  group: apt-pin-drift-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  drift:
+    name: Exact apt pins still available (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the pins with the Debian indexes
+        run: python3 -m scripts.apt_pin_drift

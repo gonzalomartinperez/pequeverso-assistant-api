@@ -101,3 +101,9 @@ jobs:
           docker run --rm --network none --entrypoint promtool \
             -v "$PWD/deploy/monitoring:/rules:ro" "$PROMETHEUS_IMAGE" \
             check rules /rules/alerts.yml
+      - name: promtool test rules (healthy, failed scrape, slow stream, burn and recovery)
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint promtool \
+            -v "$PWD/deploy/monitoring:/rules:ro" "$PROMETHEUS_IMAGE" \
+            test rules /rules/alerts.test.yml

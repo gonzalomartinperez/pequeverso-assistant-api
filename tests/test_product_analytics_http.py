@@ -315,8 +315,16 @@ async def _composed_request(
     calls = 0
     copied_after_receive: list[int] = []
     messages: list[dict[str, object]] = []
-    timeout = asyncio.timeout
-    monkeypatch.setattr(boundary, "asyncio", SimpleNamespace(timeout=lambda _: timeout(0.005)))
+    deadlines: list[asyncio.Timeout] = []
+    real_timeout = asyncio.timeout
+
+    def controllable_timeout(_: float) -> asyncio.Timeout:
+        # No wall clock: the deadline never fires by itself and is expired by hand once the
+        # handler is blocked in `receive`, so load cannot change the ordering.
+        deadlines.append(real_timeout(None))
+        return deadlines[-1]
+
+    monkeypatch.setattr(boundary, "asyncio", SimpleNamespace(timeout=controllable_timeout))
 
     class ObservedBuffer(bytearray):
         def extend(self, value: bytes) -> None:
@@ -346,6 +354,8 @@ async def _composed_request(
         nonlocal calls
         calls += 1
         if mode == "slow":
+            assert deadlines, "the deadline must already cover the first receive"
+            deadlines[-1].reschedule(asyncio.get_running_loop().time())
             await asyncio.Event().wait()
         size = 600 if mode == "chunked" else 4096
         return {
@@ -358,7 +368,8 @@ async def _composed_request(
         messages.append(message)
 
     try:
-        await asyncio.wait_for(app(scope, receive, send), timeout=0.1)  # type: ignore[arg-type]
+        # Hang guard only; the assertions never depend on this wall-clock value.
+        await asyncio.wait_for(app(scope, receive, send), timeout=60)  # type: ignore[arg-type]
     finally:
         # Constructors only; no lifespan, connection, socket, service or SDK request was started.
         for resource in reversed(persistence.resources):
