@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "description": "Non-LLM route latency gate (D6): in-process fixture app, 200 requests per route after a 20-request warm-up, p95 per route. Threshold derived from local measurements on 2026-12-07 at load average 16-18 on 4 CPUs (three runs, 300 requests per route): medians 3.1-14.9 ms, per-route p95 7.4-69.2 ms, worst single request 308 ms. The threshold is 0.25 s: 3.6x the worst observed p95 under that load and half of the SLO-LATENCY objective (0.5 s, docs/reference/slo.md). It only tightens: tests/test_route_latency_gate.py rejects a value above the SLO bound.",
+  "routes": ["GET /health/live", "GET /health/ready", "GET /api/v1/availability", "POST /api/v1/session"],
+  "requests_per_route": 200,
+  "p95_seconds_lt": 0.25,
+  "observed_p95_seconds_max": 0.0692
+}
