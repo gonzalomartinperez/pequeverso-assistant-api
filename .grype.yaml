@@ -6,9 +6,12 @@ only-fixed: true
 # ("expires: YYYY-MM-DD"); tests/test_container_layout.py fails once an expiry has passed.
 ignore:
   # CPython 3.14.10 High, "fixed in 3.14.11", which is not released yet (no tag or official image
-  # on 2026-11-14). Remove when the base moves to python:3.14.11-slim-trixie.
+  # on 2026-11-14; re-checked 2026-12-05 on Docker Hub and python.org: newest is 3.14.10). Remove when
+  # the base moves to python:3.14.11-slim-trixie.
+  # Renewed by the owner on 2026-12-07 for 30 days. Re-check the registry on 2026-12-21 and on
+  # 2027-01-04; switch both FROM lines as soon as the tag exists and delete this ignore.
   # issue: https://github.com/gonzalomartinperez/pequeverso-assistant-api/issues/123
-  # expires: 2026-12-14
+  # expires: 2027-01-06
   - vulnerability: CVE-2026-119170
     package:
       name: python
