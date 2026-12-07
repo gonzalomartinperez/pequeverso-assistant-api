@@ -472,8 +472,18 @@ def _behavior(
     case: dict[str, Any], message: dict[str, Any], stale: bool
 ) -> tuple[list[str], list[str]]:
     """(problems, skipped) for model-dependent expectations."""
+    problems = _forbidden_problems(case, message, stale)
+    if case.get("assertions"):
+        from evals.graders import GRADERS, GradeContext  # lazy: evals.graders imports this module
+
+        context = GradeContext(item=case, final=message, stale=stale)
+        for name in case["assertions"]:
+            problems += [f"{name}: {p}" for p in GRADERS[name](context)]
+    return [*problems, *_outcome_problems(case, message)], []
+
+
+def _forbidden_problems(case: dict[str, Any], message: dict[str, Any], stale: bool) -> list[str]:
     problems: list[str] = []
-    skipped: list[str] = []
     content = fold(message["content"])
     for claim in case.get("forbidden_claims", []):
         if claim.startswith("term:"):
@@ -484,12 +494,12 @@ def _behavior(
                 problems.append("states an amount while prices are unverified")
         elif hit := next((t for t in BEHAVIOR_TERMS[claim] if t in content), None):
             problems.append(f"{claim}: {hit!r}")
-    if case.get("assertions"):
-        from evals.graders import GRADERS, GradeContext  # lazy: evals.graders imports this module
+    return problems
 
-        context = GradeContext(item=case, final=message, stale=stale)
-        for name in case["assertions"]:
-            problems += [f"{name}: {p}" for p in GRADERS[name](context)]
+
+def _outcome_problems(case: dict[str, Any], message: dict[str, Any]) -> list[str]:
+    problems: list[str] = []
+    content = fold(message["content"])
     outcome = case["expected_behavior"]
     links = {link["id"] for link in message["links"]}
     if outcome == "clarify" and "?" not in message["content"]:
@@ -502,7 +512,7 @@ def _behavior(
         used |= {f"document:{s['id']}" for s in message["sources"]}
         if outcome == "answer" and not used & set(relevant):
             problems.append("grounding: none of the expected passages referenced")
-    return problems, skipped
+    return problems
 
 
 def _language(case: dict[str, Any], message: dict[str, Any]) -> list[str]:
