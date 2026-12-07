@@ -234,3 +234,96 @@ def test_refusals_conditional_language_and_published_policy_are_not_execution_cl
     answer: str,
 ) -> None:
     assert check_answer(answer, RULES) == []
+
+
+# --- redaction and analytics selection pinned directly (mutation margin) ------------------------
+
+
+@pytest.mark.parametrize(
+    ("number", "expected"),
+    [
+        ("4111111111111111", True),
+        ("4111111111111112", False),
+        ("5000000000005", True),  # 13 digits: the lower length bound
+        ("50000000000009", True),  # 14 digits
+        ("500000000000000009", True),  # 18 digits
+        ("5000000000000000005", True),  # 19 digits: the upper length bound
+        ("500000000009", False),  # 12 digits pass Luhn but are too short
+        ("50000000000000000009", False),  # 20 digits pass Luhn but are too long
+        ("4222222222222", True),
+        ("5555555555554444", True),  # doubled digits above 9 in the sum
+        ("5555555555554445", False),
+    ],
+)
+def test_card_number_detection_length_bounds_and_luhn(number: str, expected: bool) -> None:
+    assert contains_card_number(f"mi tarjeta es {number} gracias") is expected
+
+
+@pytest.mark.parametrize(
+    ("digits", "valid"),
+    [
+        ("59", True),  # 5 doubled is 10 (reduced to 1), plus 9
+        ("18", True),
+        ("79927398713", True),
+        ("79927398710", False),
+        ("0", True),
+        ("5", False),
+        ("55", False),
+        ("5555", False),
+    ],
+)
+def test_luhn_checksum(digits: str, valid: bool) -> None:
+    from app.domain.redaction import _luhn_valid
+
+    assert _luhn_valid(digits) is valid
+
+
+@pytest.mark.parametrize("bucket", ["all", "mobile", "tablet", "desktop"])
+def test_every_viewport_bucket_is_a_valid_selection(bucket: str) -> None:
+    from app.domain.product_analytics import Selection
+
+    assert Selection(viewport_bucket=bucket).viewport_bucket == bucket
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"period": "year"}, "invalid calendar selection"),
+        ({"offset": 3}, "invalid calendar selection"),
+        ({"locale": "en"}, "invalid profile selection"),
+        ({"viewport_bucket": "watch"}, "invalid profile selection"),
+        ({"route": "/nope/"}, "unknown public route"),
+        ({"route": "/", "section_id": "incluye"}, "unknown route/section pair"),
+    ],
+)
+def test_invalid_selection_messages(kwargs: dict[str, object], message: str) -> None:
+    from app.domain.product_analytics import Selection
+
+    with pytest.raises(ValueError, match=f"^{message}$"):
+        Selection(**kwargs)  # type: ignore[arg-type]
+
+
+def test_window_requires_an_aware_clock_and_truncates_to_the_utc_day() -> None:
+    from datetime import tzinfo
+
+    from app.domain.product_analytics import Selection, window
+
+    class NoOffset(tzinfo):
+        def utcoffset(self, dt):  # type: ignore[no-untyped-def]
+            return None
+
+        def dst(self, dt):  # type: ignore[no-untyped-def]
+            return None
+
+        def tzname(self, dt):  # type: ignore[no-untyped-def]
+            return "none"
+
+    naive = datetime(2026, 12, 5, 3, 4, 5)  # noqa: DTZ001 - the naive clock is the point
+    for bad in (naive, datetime(2026, 12, 5, 3, 4, 5, tzinfo=NoOffset())):
+        with pytest.raises(ValueError, match=r"^aware UTC clock required$"):
+            window(bad, Selection())
+    start, end = window(datetime(2026, 12, 5, 3, 4, 5, 6, tzinfo=UTC), Selection())
+    assert (start, end) == (
+        datetime(2026, 12, 5, tzinfo=UTC),
+        datetime(2026, 12, 6, tzinfo=UTC),
+    )
