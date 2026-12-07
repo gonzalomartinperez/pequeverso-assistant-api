@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+import pytest
+
 from scripts import scorecard
 from scripts.scorecard import Metric
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    import pytest
 
 GOLDEN_OK = {"overall": {"items": 60, "passed": 60}}
 LOAD = {  # a 2026-11-14 nightly measurement
@@ -119,9 +120,13 @@ def test_nightly_workflow_is_pinned_least_privilege_and_secret_free() -> None:
     assert "secrets." not in text
     assert workflow["env"]["AI_PROVIDER"] == "fixture"
     assert workflow["env"]["ALLOW_PAID_AI"] == "false"
-    assert set(workflow["jobs"]) == {"nightly", "schemathesis"}
-    for each in workflow["jobs"].values():
-        assert each["permissions"] == {"contents": "read"}
+    assert set(workflow["jobs"]) == {"nightly", "schemathesis", "scorecard-inputs"}
+    for name, each in workflow["jobs"].items():
+        # Only the inputs job may read the Actions API, and only that.
+        expected = {"contents": "read"} | (
+            {"actions": "read"} if name == "scorecard-inputs" else {}
+        )
+        assert each["permissions"] == expected
         assert each["timeout-minutes"] <= 75
         for step in each["steps"]:
             if "uses" in step:
@@ -393,3 +398,131 @@ def test_ci_history_ratio_is_unmeasured_when_any_baselined_workflow_is_missing(
     assert scorecard.ci_history_ratio(both) is None
     both["workflows"]["nightly"]["duration_p95_seconds"] = 100.0
     assert scorecard.ci_history_ratio(both) == 0.9
+
+
+def test_consumer_green_reads_the_decoder_report() -> None:
+    report = {
+        "outcomes": [
+            {"consumer": "storefront", "case": "a", "status": "ok"},
+            {"consumer": "storefront", "case": "b", "status": "known-gap"},
+            {"consumer": "backoffice", "case": "c", "status": "ok"},
+        ]
+    }
+    assert scorecard.consumer_green(report, "storefront") is None  # a tracked gap: unmeasured
+    assert scorecard.consumer_green(report, "backoffice") == 1.0
+    assert scorecard.consumer_green(report, "unknown") is None
+    assert scorecard.consumer_green(None, "storefront") is None
+
+
+def test_p5_and_p6_become_measured_with_a_consumer_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    report = {
+        "outcomes": [
+            {"consumer": "storefront", "case": "a", "status": "ok"},
+            {"consumer": "backoffice", "case": "c", "status": "failed"},
+        ]
+    }
+    by_name = {m.name: m for m in scorecard.axis_metrics(None, report)}
+    assert by_name["consumer_decoder_job_green"].status == "ok"
+    assert by_name["ops_consumer_decoder_job_green"].status == "regressed"
+    assert {m.name: m for m in scorecard.axis_metrics()}["consumer_decoder_job_green"].status == (
+        "unmeasured"
+    )
+
+
+def test_nightly_passes_the_inputs_job_artifacts_to_the_scorecard() -> None:
+    import yaml
+
+    text = (scorecard.ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
+    jobs = yaml.safe_load(text)["jobs"]
+    assert jobs["nightly"]["needs"] == "scorecard-inputs"
+    assert "--ci-history" in text and "--consumers" in text
+    inputs = "\\n".join(step.get("run", "") for step in jobs["scorecard-inputs"]["steps"])
+    assert "scripts.ci_history collect" in inputs and "consumer-decoders.yml" in inputs
+    assert all(step.get("continue-on-error") for step in jobs["scorecard-inputs"]["steps"][1:3])
+    assert "--branch develop" in inputs and "consumers-raw" in inputs and "-le 1048576" in inputs
+
+
+def test_untrusted_reports_never_crash_and_are_unmeasured() -> None:
+    for bad in (
+        {"outcomes": "x"},
+        {"outcomes": ["x"]},
+        {"outcomes": [{"consumer": "storefront", "status": "weird"}]},
+        {"outcomes": 3},
+        [],
+    ):
+        assert scorecard.consumer_green(bad, "storefront") is None  # type: ignore[arg-type]
+    assert scorecard.ci_history_ratio({"workflows": []}) is None
+    assert scorecard.ci_history_ratio({"workflows": {"ci": "x"}}) is None
+    assert scorecard.ci_history_ratio({"workflows": {"ci": {"duration_p95_seconds": "90"}}}) is None
+    assert scorecard.ci_history_ratio({"workflows": {"ci": {"duration_p95_seconds": True}}}) is None
+
+
+def _write(tmp_path: Path, name: str, data: object) -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_main_stays_green_with_unmeasured_axes_and_fails_on_a_regressed_ci_ratio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    monkeypatch.setattr(scorecard, "static_metrics", list)
+    monkeypatch.setattr(scorecard, "retrieval_metrics", list)
+    gap = {"outcomes": [{"consumer": "storefront", "case": "x", "status": "known-gap"}]}
+    out = tmp_path / "s.json"
+    argv = ["--consumers", str(_write(tmp_path, "c.json", gap)), "--out", str(out)]
+    assert scorecard.main(argv) == 0  # unmeasured P5/P6/D4 never fail the nightly
+    document = json.loads(out.read_text(encoding="utf-8"))
+    assert "consumer_decoder_job_green" in document["unmeasured"]
+    assert document["m6_pass_claim"]["allowed"] is False
+    baseline = json.loads((scorecard.RATCHETS / "ci-duration.json").read_text(encoding="utf-8"))
+    slow = {
+        "workflows": {
+            name: {"duration_p95_seconds": entry["duration_p95_seconds"] * 3}
+            for name, entry in baseline["workflows"].items()
+        }
+    }
+    history = _write(tmp_path, "h.json", slow)
+    assert scorecard.main(["--ci-history", str(history), "--out", str(out)]) == 1
+    assert "ci_p95_to_baseline_ratio" in json.loads(out.read_text(encoding="utf-8"))["regressions"]
+
+
+def test_the_consumer_run_selection_filter_ignores_forks_prs_and_cancelled_runs() -> None:
+    import re
+    import shutil
+    import subprocess
+
+    jq = shutil.which("jq")
+    if jq is None:
+        pytest.skip("jq is not installed")
+    text = (scorecard.ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
+    expression = re.search(r"--jq '([^']+)'", text)
+    assert expression is not None
+    runs = [
+        {
+            "databaseId": 1,
+            "conclusion": "success",
+            "event": "pull_request",
+            "headBranch": "develop",
+        },
+        {"databaseId": 2, "conclusion": "failure", "event": "push", "headBranch": "feature"},
+        {"databaseId": 3, "conclusion": "cancelled", "event": "push", "headBranch": "develop"},
+        {"databaseId": 4, "conclusion": "failure", "event": "schedule", "headBranch": "develop"},
+        {"databaseId": 5, "conclusion": "success", "event": "push", "headBranch": "develop"},
+    ]
+    done = subprocess.run(  # noqa: S603
+        [jq, "-r", expression.group(1)],
+        input=json.dumps(runs),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout.strip() == "4"  # newest eligible run, red runs included
+    none = subprocess.run(  # noqa: S603
+        [jq, "-r", expression.group(1)], input="[]", capture_output=True, text=True, check=True
+    )
+    assert none.stdout.strip() == ""
