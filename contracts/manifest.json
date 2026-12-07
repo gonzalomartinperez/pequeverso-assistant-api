@@ -13,6 +13,7 @@
     "examples/blocks/text-only.json": "7e5d58f3d19d583a0a52abc04f3783019e2264a441d6bef1001c0c85c8edc203",
     "examples/blocks/unverified-price.json": "93a659d29d718f3f72c824449f3e381b70ecbb09d5bfb0a23d6f2726f14b83a3",
     "examples/errors.json": "f463f1cbc0922069ec84e91b634bb977d6501ce60b288fc5e34618462b7a4545",
+    "examples/errors.problem.json": "23fc8ada13e32621c1a389cc980b1e32952c87ce7e83c701f8e20108329d5a64",
     "examples/ops.summary.json": "1f7ee66bf61575c38614e356af805ffed0eb3d76d16975dcddca62f0cf4cced9",
     "examples/ops.telemetry.json": "55bbfbbf0efc9ad76100f8cf5501e393df541b69cfe904265b9f0cbf2e388720",
     "examples/product-analytics.event.json": "ff47690610a5a39b0fd78a856ef00c1ab8044a351a6d097b5afbf454f3d8e83a",

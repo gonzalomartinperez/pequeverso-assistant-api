@@ -53,7 +53,7 @@ from app.presentation.events import (
     RunStartedEvent,
     StreamEvent,
 )
-from app.presentation.middleware import error_payload
+from app.presentation.middleware import error_payload, render_failure
 from app.presentation.operations import OpsSummaryOut
 from app.presentation.product_analytics import EventIn
 from app.presentation.schemas import (
@@ -103,6 +103,15 @@ def _answer(
 
 def _user(content: str, notices: tuple[Notice, ...] = ()) -> Message:
     return Message("msg_EXAMPLEuser00001", Role.USER, content, NOW, AnswerDetails(notices=notices))
+
+
+def _problem_example(code: FailureCode) -> dict[str, object]:
+    """Render the opt-in RFC 9457 body of a code, rendered by the same function the API uses."""
+    scope = {
+        "headers": [(b"accept", b"application/problem+json")],
+        "state": {"request_id": "req_EXAMPLE"},
+    }
+    return render_failure(scope, code)[2]
 
 
 def _sse(events: list[Any]) -> bytes:
@@ -394,6 +403,9 @@ def build() -> dict[str, bytes]:
         "examples/ops.summary.json": _dump(_ops_example().model_dump(mode="json")),
         "examples/errors.json": _dump(
             {code.value: error_payload(code, "req_EXAMPLE") for code in FailureCode}
+        ),
+        "examples/errors.problem.json": _dump(
+            {code.value: _problem_example(code) for code in FailureCode}
         ),
     }
     artifacts.update(product_analytics_artifacts())
