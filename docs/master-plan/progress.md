@@ -296,7 +296,7 @@ Parked: PVA-M6.2 (owner labels, DR-05), PVA-M6.3 (live full-set run, spend DR-04
 
 Handoffs: storefront (pequeverso) must teach its stream validator `run.progress` before sending `X-Assistant-Progress`; vps-ops registry entries by digest from `release-candidate.json`, secret names, health path choice (`/health/ready` or `/readyz`), Coolify translation, backoffice release-candidate job, full-stack rehearsal on a disposable VM after the owner authorizes it.
 
-Open risks and gaps from the re-score: skill activation evals are stubs; no tagged release (M7); the Grype ignore for CVE-2026-119170 expires 2026-12-14 and the base bump to Python 3.14.11 is not yet released (renew with the owner or bump before 2026-12-14, otherwise `tests/test_container_layout.py` fails from 2026-12-15); PR p50 and flake reports are not measured; consumer-driven contract tests missing.
+Open risks and gaps from the re-score: skill activation evals were stubs at scoring time and are real since #209 (deterministic lexical evaluator, precision and recall recomputed by the validator); no tagged release (M7); the Grype ignore for CVE-2026-119170 expires 2026-12-14 and the base bump to Python 3.14.11 is not yet released (renew with the owner or bump before 2026-12-14, otherwise `tests/test_container_layout.py` fails from 2026-12-15); PR p50 and flake reports are now collected by `scripts/ci_history.py` (#213; first measurement: PR p50 382 s against the 300 s budget over 33 runs, tracked as D4 work); the consumer decoder job exists since #221 (pinned SHAs, `known_gaps` visible) but a broader consumer-driven contract test suite is still missing.
 
 ### Next item
 

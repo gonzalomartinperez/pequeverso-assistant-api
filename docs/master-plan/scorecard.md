@@ -63,11 +63,11 @@ Measured on the worktree: `ruff check` and `ruff format --check` pass (368 files
 | Axis | Baseline (planner) | M3 score | Evidence summary |
 |---|---:|---:|---|
 | P1 Error and response contract | 80 | 88 | Stable codes with `request_id`, RFC 9457 mapping decided in ADR-0013 and tested (`tests/test_error_mapping_doc.py`); `docs/reference/api-contract.md` does not mention the mapping. |
-| P2 Streaming UX | 85 | 90 | Closed SSE set, nightly TTFE and gap budgets asserted; relative ratchet not yet enabled. |
+| P2 Streaming UX | 85 | 90 | Closed SSE set, nightly TTFE and gap budgets asserted; relative ratchet enabled for TTFE and gap since #213 (TTFD stays absolute until 10 scheduled samples exist). |
 | P3 Assistant message quality | 62 | 84 | Golden set 60 of 60 in CI (100% gate), red-team replay, strata for abstain, adversarial, english. Unmet: english stratum 3 items (upper bound 1.0), no validated judge, no live pass^3, retrieval weak in `language` (0.63) and `purchase-process` (0.667). Floor 90 until live. |
 | P4 Contract docs and examples | 78 | 88 | Public spec 5 paths and 6 operations (was 4 and 5), `openapi.internal.json` 8 paths, oasdiff gate on PRs; per-operation examples PR #159 still open. |
-| P5 Parity with the storefront | 85 | 84 | Versioned snapshots; no scheduled consumer-compile job in `.github/workflows`. |
-| P6 Parity with the backoffice and ops | 85 | 84 | Internal spec and ops schemas exist; same missing cross job. |
+| P5 Parity with the storefront | 85 | 84 | Versioned snapshots; scheduled consumer decoder job (`consumer-decoders.yml`, #221) decodes every SSE example through the storefront's validator at pinned SHAs. |
+| P6 Parity with the backoffice and ops | 85 | 84 | Internal spec and ops schemas exist; the same decoder job (#221) parses `ops.summary.json` with the backoffice's `parseOpsSummary`. |
 | **Lens mean** | 79.2 | 86.3 | Not a gate. |
 
 ### Lens 3 — assistant messaging (CRO)
@@ -97,11 +97,11 @@ Evaluator: fresh reviewer subagent (sonnet, high effort) that saw the repository
 | D1 Architecture | 92 | 95 | none found |
 | D2 Code quality | 78 | 94 | Pyrefly still report-only |
 | D3 Tests | 74 | 82 (before the mutation re-baseline) | mutation floors were below 75 at scoring time; full run 47503290217 now shows all 18 modules at or above 75 (#202); no 30-day flake report |
-| D4 CI/CD | 82 | 90 | no published digest (VPS, DR-13); no PR p50 measurement; `checks` alias still temporary |
+| D4 CI/CD | 82 | 90 | no published digest (VPS, DR-13); PR p50 now measured by `scripts/ci_history.py` (#213): 382 s against the 300 s budget, being reduced; `checks` alias still temporary |
 | D5 Security and supply chain | 84 | 90 | provenance not published or signed (VPS); Grype ignore for CVE-2026-119170 expires 2026-12-14 |
-| D6 Performance | 80 | 87 | relative ratchet off (2 samples); live TTFT unmeasured (spend) |
+| D6 Performance | 80 | 87 | relative ratchet on for TTFE and gap since #213 (baseline from 20 real nightly runs); live TTFT unmeasured (spend) |
 | D7 Observability | 78 | 82 | SLOs undefined at scoring time; defined afterwards in #207 (`docs/reference/slo.md`, burn-rate alerts) |
-| D8 Docs and DX | 78 | 80 | skill activation evals are stubs; no tagged release since 1.0.0 |
+| D8 Docs and DX | 78 | 80 | skill activation evals were stubs at scoring time, real since #209; no tagged release since 1.0.0 |
 | **Lens 1 mean** | 80.8 | 87.5 | |
 | P1 Error and response contract | 88 | 90 | RFC 9457 shape not served (v2) |
 | P2 Streaming UX | 90 | 86 | live limits unmeasured (spend) |
