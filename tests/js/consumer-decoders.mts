@@ -89,11 +89,18 @@ for (const file of readdirSync(examples).filter((name) => name.endsWith(".sse"))
 }
 /** Every code of an error example must decode to the code and retryability it carries. */
 function decodeErrors(file: string, shape: "envelope" | "problem"): void {
-  const bodies = JSON.parse(readFileSync(join(examples, file), "utf8")) as Record<string, unknown>;
+  const bodies = JSON.parse(readFileSync(join(examples, file), "utf8")) as Record<
+    string,
+    { retryable?: boolean; error?: { retryable?: boolean } }
+  >;
   for (const [code, body] of Object.entries(bodies)) {
     const parsed = errors.parseErrorBody(body);
     if (parsed === null) throw new Error(`${code}: not decoded as the v1 error envelope (${shape} shape)`);
     if (parsed.code !== code) throw new Error(`${code}: decoded as ${parsed.code}`);
+    const published = shape === "envelope" ? body.error?.retryable : body.retryable;
+    if (parsed.retryable !== published) {
+      throw new Error(`${code}: decoded retryable ${parsed.retryable}, published ${published}`);
+    }
   }
 }
 record("storefront", "errors.json", () => decodeErrors("errors.json", "envelope"));
