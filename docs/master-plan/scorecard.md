@@ -142,10 +142,19 @@ real automatic input yet carry an explicit `unmeasured` criterion (D5 open secur
 error-contract cases, P5 and P6 consumer decoder jobs) and nothing is estimated. `scorecard.json`
 has `m6_pass_claim`: `allowed` is true only when no criterion is unmeasured or regressed and every
 axis has one; otherwise `blockers` lists them. Until it is true, no document may claim that M6
-passes on automatic evidence. The D4 criterion (a CI-duration baseline file lists workflows) and the D7 criterion (a burn-rate
-alert rule exists in `deploy/monitoring/alerts.yml`) are existence checks only: they show the
-artifact is there, not that CI is fast or that alerts fire. An allowed claim therefore means "no
-automatic criterion is missing or regressed", never that those axes are excellent. Judgement axes
+passes on automatic evidence. Measured criteria for the CI and observability axes (2026-12-06): D4 `ci_p95_to_baseline_ratio` is
+the worst current-to-baseline p95 over the workflows in `ratchets/ci-duration.json`, against that
+file's budget factor, computed from a `scripts.ci_history collect` report passed with
+`--ci-history` (the `ci-history` artifact; without it the criterion is `unmeasured`, so the nightly
+scorecard keeps the claim blocked until a report is supplied; follow-up, owner decision: let the
+scorecard job read the latest `ci-history` artifact, which needs `actions: read` on that job and a
+change to the nightly workflow test; a workflow missing from the report, or with a null p95, also
+makes the criterion unmeasured). D7 `slo_alerts_missing` compares the
+burn-rate alert names promised in `docs/reference/slo.md` with the `alert:` names in
+`deploy/monitoring/alerts.yml` (0 required). D6 also checks that the relative perf baselines are
+enabled in `ratchets/perf.json`. `ci_duration_workflows_baselined` remains an existence check for
+the baseline file. An allowed claim means no automatic criterion is missing or regressed, never
+that those axes are excellent. Judgement axes
 (message quality review, CRO) are scored by the independent evaluator, never here.
 
 ## Re-score cadence

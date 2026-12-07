@@ -23,6 +23,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 RATCHETS = ROOT / "ratchets"
 SCHEMA_VERSION = 1
@@ -268,12 +270,54 @@ AXES = {
 CHECK_TIMEOUT_SECONDS = 300
 
 
-def _burn_rate_alerts() -> int:
-    """Count burn-rate alert rules defined in the deployed alert file (existence, not behaviour)."""
-    path = ROOT / "deploy" / "monitoring" / "alerts.yml"
-    if not path.is_file():
-        return 0
-    return len(re.findall(r"alert:\s*\w*Burn\w*", path.read_text(encoding="utf-8")))
+def _slo_alerts_missing() -> float | None:
+    """Burn-rate alerts that `docs/reference/slo.md` promises but `alerts.yml` does not define.
+
+    Reads the alert table of the SLO document (backticked `Pequeverso...Burn...` names) and the
+    `alert:` names of the deployed rule file; the result is the size of the difference, so a
+    document that promises no burn-rate alert at all is unmeasured, never a pass.
+    """
+    slo = ROOT / "docs" / "reference" / "slo.md"
+    alerts = ROOT / "deploy" / "monitoring" / "alerts.yml"
+    if not slo.is_file() or not alerts.is_file():
+        return None
+    promised = set(re.findall(r"`(Pequeverso\w*Burn\w*)`", slo.read_text(encoding="utf-8")))
+    rules = yaml.safe_load(alerts.read_text(encoding="utf-8")) or {}
+    defined = {
+        str(rule["alert"])
+        for group in rules.get("groups", [])
+        for rule in group.get("rules", [])
+        if isinstance(rule, dict) and "alert" in rule
+    }
+    return float(len(promised - defined)) if promised else None
+
+
+def _ci_budget_factor() -> float | None:
+    data = _ratchet("ci-duration.json")
+    return None if data is None else float(data.get("budget_factor", 1.25))
+
+
+def ci_history_ratio(report: dict[str, Any] | None) -> float | None:
+    """Worst current-to-baseline p95 ratio over the baselined workflows of a ci-history report."""
+    baseline = _ratchet("ci-duration.json")
+    if report is None or baseline is None:
+        return None
+    ratios = []
+    for name, base in baseline.get("workflows", {}).items():
+        current = report.get("workflows", {}).get(name, {}).get("duration_p95_seconds")
+        reference = base.get("duration_p95_seconds")
+        # A baselined workflow without a current p95 (or a zero baseline) is unmeasured, never a pass.
+        if current is None or not reference:
+            return None
+        ratios.append(float(current) / float(reference))
+    return round(max(ratios), 4) if ratios else None
+
+
+def _perf_relative_baselines() -> float | None:
+    perf = _ratchet("perf.json")
+    if perf is None:
+        return None
+    return float(sum(key in perf for key in LOAD_LIMITS))
 
 
 def _ci_duration_workflows() -> float | None:
@@ -292,7 +336,7 @@ def _check_status(command: list[str]) -> float | None:
     return float(done.returncode != 0)
 
 
-def axis_metrics() -> list[Metric]:
+def axis_metrics(ci_history: dict[str, Any] | None = None) -> list[Metric]:
     """Real inputs for the axes beyond the original five, or an explicit `unmeasured` marker.
 
     A `None` value means no automatic input exists yet; it can never pass, and it blocks any
@@ -310,12 +354,28 @@ def axis_metrics() -> list[Metric]:
         ),
         Metric("open_security_alerts", "D5", None, 0.0, "max", "unmeasured: needs alert export"),
         Metric(
-            "burn_rate_alerts_defined",
+            "ci_p95_to_baseline_ratio",
+            "D4",
+            ci_history_ratio(ci_history),
+            _ci_budget_factor(),
+            "max",
+            "scripts/ci_history.py report (--ci-history)",
+        ),
+        Metric(
+            "slo_alerts_missing",
             "D7",
-            float(_burn_rate_alerts()),
-            1.0,
+            _slo_alerts_missing(),
+            0.0,
+            "max",
+            "docs/reference/slo.md vs deploy/monitoring/alerts.yml",
+        ),
+        Metric(
+            "perf_relative_baselines_enabled",
+            "D6",
+            _perf_relative_baselines(),
+            2.0,
             "min",
-            "deploy/monitoring/alerts.yml",
+            "ratchets/perf.json",
         ),
         Metric(
             "docs_numbers_stale",
@@ -413,6 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--coverage", type=Path, help="coverage.py JSON report")
     parser.add_argument("--golden", type=Path, help="evals.runner golden replay report")
     parser.add_argument("--load", type=Path, help="tests.load.sse_load report")
+    parser.add_argument("--ci-history", type=Path, help="scripts.ci_history collect report (D4)")
     parser.add_argument("--generated-at", default="", help="timestamp to record (ISO 8601)")
     parser.add_argument("--out", type=Path, default=Path("scorecard.json"))
     parser.add_argument("--skip-static", action="store_true", help="skip the working-tree metrics")
@@ -424,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
         *load_metrics(_read(args.load)),
         *mutation_metrics(),
         *([] if args.skip_static else retrieval_metrics()),
-        *([] if args.skip_static else axis_metrics()),
+        *([] if args.skip_static else axis_metrics(_read(args.ci_history))),
     ]
     document = build(metrics, _revision(), args.generated_at)
     # A requested input that was not produced or is unusable (a crashed step, no branch data, no
