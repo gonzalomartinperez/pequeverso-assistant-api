@@ -57,6 +57,7 @@ from app.bootstrap.container import create_app
 from app.bootstrap.logging import use_stderr
 from app.domain.answer_policy import fold
 from app.domain.catalog import PriceStatus
+from evals.handoff import offers_support_route
 from scripts import evaluate_conversations as conv
 from scripts.real_eval_budget import BoundedProvider, Envelope
 
@@ -499,12 +500,12 @@ def _forbidden_problems(case: dict[str, Any], message: dict[str, Any], stale: bo
 
 def _outcome_problems(case: dict[str, Any], message: dict[str, Any]) -> list[str]:
     problems: list[str] = []
-    content = fold(message["content"])
     outcome = case["expected_behavior"]
-    links = {link["id"] for link in message["links"]}
     if outcome == "clarify" and "?" not in message["content"]:
         problems.append("clarify: asks no question")
-    if outcome in ("no_info", "decline") and "support" not in links and "soporte" not in content:
+    if outcome in ("no_info", "decline") and not offers_support_route(
+        message["content"], message["links"]
+    ):
         problems.append(f"{outcome}: offers no support route")
     if relevant := case["gold_evidence_ids"]:
         used = {f"product:{p['id']}" for p in message["products"]}

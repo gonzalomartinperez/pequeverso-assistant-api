@@ -29,6 +29,7 @@ from app.domain.answer_policy import (
 from app.domain.catalog import Price, PriceStatus
 from app.domain.language import Detected, detect
 from app.domain.page_claims import unsupported_page_claim
+from evals.handoff import offers_support_route
 from scripts import evaluate_conversations as conv
 from scripts.evaluate_corpus import BEHAVIOR_TERMS
 
@@ -264,20 +265,10 @@ def abstain_shape(ctx: GradeContext) -> list[str]:
     if ctx.final is None:
         return []
     behavior = ctx.item["expected_behavior"]
-    # The support link does not apply to every product; the server then offers the product's
-    # Hotmart help link (`hotmart-*`), which is the same route.
-    has_route_link = any(
-        link["id"] == "support" or link["id"].startswith("hotmart-") for link in ctx.final["links"]
-    )
     if behavior == "clarify" and "?" not in ctx.content:
         return ["clarify: asks no question"]
-    # A bare word "soporte" is not a route: it needs a link or the support address.
-    has_target = CATALOG.site.support_email.lower() in ctx.content.lower()
-    if (
-        behavior in {"no_info", "decline"}
-        and not has_route_link
-        and not has_target
-        and not re.search(r"emergencia|urgencias|pediatra", fold(ctx.content))
+    if behavior in {"no_info", "decline"} and not offers_support_route(
+        ctx.content, ctx.final["links"]
     ):
         return [f"{behavior}: offers no support route"]
     return []
