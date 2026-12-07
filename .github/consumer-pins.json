@@ -2,5 +2,7 @@
   "_comment": "Read-only consumer checkouts for tests/js/consumer-decoders.mts. Bump a sha only after reading the consumer diff; a sha here never authorises editing the consumer. known_gaps lists decoder cases that fail on purpose-visible terms: the job warns on them and fails when one starts to pass.",
   "storefront": {"repository": "gonzalomartinperez/pequeverso", "sha": "0798218f9e530be8058731372188d42162cdc010"},
   "backoffice": {"repository": "gonzalomartinperez/pequeverso-assistant-backoffice", "sha": "d3696f2cca50730d1fddfb38cd0a66618175ea20"},
-  "known_gaps": []
+  "known_gaps": [
+    {"consumer": "storefront", "case": "errors.problem.json", "tracking": "opt-in application/problem+json (contract 1.8, ADR-0013 amendment): parseErrorBody only reads the v1 envelope, so an opted-in body falls back to the status mapping. The storefront never sends Accept: application/problem+json and keeps receiving the envelope; decoding problem details is a consumer decision (read-only here)."}
+  ]
 }

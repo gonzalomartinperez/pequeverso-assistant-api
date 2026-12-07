@@ -26,6 +26,12 @@ def _consumers(tmp_path: Path, *, reject: str = "") -> tuple[Path, Path]:
         f'  if (frameType === "{reject}") throw new Error("invalid {reject}");\n'
         "  return value;\n}\n"
     )
+    (sse / "validate.ts").write_text(
+        "export function parseErrorBody(value: any): { code: string; retryable: boolean } | null {\n"
+        "  const e = value?.error;\n"
+        '  return e && typeof e.code === "string" && typeof e.retryable === "boolean"\n'
+        "    ? { code: e.code, retryable: e.retryable } : null;\n}\n"
+    )
     ops = tmp_path / "bo/src/features/operations/adapters"
     ops.mkdir(parents=True)
     (ops / "validate.ts").write_text(
@@ -58,18 +64,23 @@ def _run(tmp_path: Path, pins: dict, reject: str = "") -> subprocess.CompletedPr
 
 
 BASE = {"storefront": {"sha": "a"}, "backoffice": {"sha": "b"}}
+PROBLEM_GAP = {
+    "consumer": "storefront",
+    "case": "errors.problem.json",
+    "tracking": "opt-in problem+json is not decoded by the envelope-only parseErrorBody",
+}
 
 
 @pytest.mark.skipif(node is None, reason="node is not installed")
 def test_all_cases_decoding_passes(tmp_path: Path) -> None:
-    done = _run(tmp_path, BASE | {"known_gaps": []})
+    done = _run(tmp_path, BASE | {"known_gaps": [PROBLEM_GAP]})
     assert done.returncode == 0, done.stdout + done.stderr
     assert "ok         storefront:stream.progress.sse" in done.stdout
 
 
 @pytest.mark.skipif(node is None, reason="node is not installed")
 def test_an_untracked_progress_rejection_fails_the_run(tmp_path: Path) -> None:
-    done = _run(tmp_path, BASE | {"known_gaps": []}, reject="run.progress")
+    done = _run(tmp_path, BASE | {"known_gaps": [PROBLEM_GAP]}, reject="run.progress")
     assert done.returncode == 1
     assert "failed     storefront:stream.progress.sse" in done.stdout
 
@@ -81,7 +92,7 @@ def test_a_tracked_gap_is_visible_but_does_not_fail(tmp_path: Path) -> None:
         "case": "stream.progress.sse",
         "tracking": "owner decision G4",
     }
-    done = _run(tmp_path, BASE | {"known_gaps": [gap]}, reject="run.progress")
+    done = _run(tmp_path, BASE | {"known_gaps": [gap, PROBLEM_GAP]}, reject="run.progress")
     assert done.returncode == 0
     assert "known-gap  storefront:stream.progress.sse" in done.stdout
     assert "::warning title=consumer gap::" in done.stdout
@@ -90,7 +101,7 @@ def test_a_tracked_gap_is_visible_but_does_not_fail(tmp_path: Path) -> None:
 @pytest.mark.skipif(node is None, reason="node is not installed")
 def test_a_gap_that_now_decodes_fails_so_the_pin_file_is_updated(tmp_path: Path) -> None:
     gap = {"consumer": "storefront", "case": "stream.progress.sse", "tracking": "x"}
-    done = _run(tmp_path, BASE | {"known_gaps": [gap]})
+    done = _run(tmp_path, BASE | {"known_gaps": [gap, PROBLEM_GAP]})
     assert done.returncode == 1
     assert "gap-closed storefront:stream.progress.sse" in done.stdout
 
@@ -115,3 +126,20 @@ def test_workflow_validates_pins_before_output_and_installs_nothing() -> None:
     assert "[0-9a-f]{40}" in text
     for forbidden in ("npm ci", "npm install", "pnpm", "yarn", "npx ", "uv sync", "pip install"):
         assert forbidden not in text
+
+
+@pytest.mark.skipif(node is None, reason="node is not installed")
+def test_problem_details_are_a_visible_gap_until_the_consumer_decodes_them(tmp_path: Path) -> None:
+    done = _run(tmp_path, BASE | {"known_gaps": []})
+    assert done.returncode == 1  # untracked: the opt-in shape is not decoded by the envelope parser
+    assert "failed     storefront:errors.problem.json" in done.stdout
+    assert "ok         storefront:errors.json" in done.stdout
+    tracked = _run(tmp_path / "t", BASE | {"known_gaps": [PROBLEM_GAP]})
+    assert tracked.returncode == 0
+    assert "known-gap  storefront:errors.problem.json" in tracked.stdout
+
+
+def test_the_real_pins_record_the_problem_details_gap() -> None:
+    pins = json.loads(PINS.read_text())
+    gaps = {(gap["consumer"], gap["case"]) for gap in pins["known_gaps"]}
+    assert ("storefront", "errors.problem.json") in gaps
