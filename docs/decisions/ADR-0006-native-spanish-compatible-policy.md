@@ -51,3 +51,12 @@ behavior (`test_legacy_unsupported_notice_remains_bilingual`), the real SSE sock
 cases. The wire field is pinned by `contracts/` under `uv run python -m contracts.export --check`
 (CI `static` job) and `tests/test_contract.py::test_committed_artifacts_match_the_code`. Whether
 generated prose is actually Spanish is a manual evaluation (the dated evidence file above).
+
+## Accepted constraint (owner, 2026-12-07)
+
+The storefront assistant is Spanish-only, so retrieval stays Spanish-only. The `language` family of
+the retrieval ratchet (recall@3 about 0.63 in the fixture lane) mostly measures English, Portuguese,
+Italian and German queries against the Spanish catalog; that limit is accepted and documented
+here, not a defect to close. Cross-lingual retrieval is not planned, and the golden set is not
+padded with easy cases to raise the number. The ratchet value is not loosened.
+

@@ -1,6 +1,6 @@
 # Repository metadata draft (PVA-M6.7, OD-09)
 
-Status: **awaiting owner approval; apply with `gh repo edit` only after approval.** Nothing here has been applied.
+Status: the description below was approved by the owner on 2026-12-07 and applied with `gh repo edit --description`. The topic changes are not applied; they stay with the owner.
 
 Current live values (read with `gh api repos/gonzalomartinperez/pequeverso-assistant-api` on 2026-12-05): a 170-character description and 14 topics (`ai-assistant`, `ecommerce`, `fastapi`, `graphrag`, `langgraph`, `llm-evaluation`, `neo4j`, `openai`, `pequeverso`, `pgvector`, `python`, `rag`, `server-sent-events`, `sqlite`).
 
