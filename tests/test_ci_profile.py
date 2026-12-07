@@ -556,17 +556,25 @@ def test_docs_only_change_runs_docs_and_skips_code_database_and_container():
     [
         (
             ["app/domain/language.py"],
-            {"static", "secrets", "security", "database", "container"},
+            {"static", "secrets", "security", "database", "container", "coverage"},
             set(),
         ),
-        (["app/adapters/postgres/knowledge.py"], {"static", "database", "container"}, set()),
-        (["tests/test_skills.py"], {"static", "secrets", "security"}, {"database", "container"}),
-        (["README.md"], {"docs", "static"}, {"database", "container"}),
+        (
+            ["app/adapters/postgres/knowledge.py"],
+            {"static", "database", "container", "coverage"},
+            set(),
+        ),
+        (
+            ["tests/test_skills.py"],
+            {"static", "secrets", "security"},
+            {"database", "container", "coverage"},
+        ),
+        (["README.md"], {"docs", "static"}, {"database", "container", "coverage"}),
         (["migrations/001_initial.sql"], {"static", "database", "container"}, set()),
         (["infra/docker/app/Dockerfile"], {"static", "database", "container"}, set()),
         (
             [".github/workflows/ci.yml"],
-            {"workflows", "security", "static", "secrets", "container", "database"},
+            {"workflows", "security", "static", "secrets", "container", "database", "coverage"},
             set(),
         ),
         (["contracts/openapi.json"], {"static", "secrets", "security"}, {"docs", "database"}),
@@ -606,3 +614,55 @@ def test_no_commonjs_and_the_node_26_lane_never_gates():
     assert any('pytest -q -n auto -m "not schemathesis"' in step.get("run", "") for step in python)
     assert compat["env"]["ALLOW_PAID_AI"] == "false"
     assert "compat" not in workflow()["jobs"]
+
+
+def test_every_profile_that_adds_database_also_adds_coverage():
+    for name, spec in profile_map()["profiles"].items():
+        adds = set(spec["adds"]) - {"all-profiles"}
+        if "database" in adds:
+            assert "coverage" in adds, name
+        if "coverage" in adds:
+            assert "database" in adds, name
+
+
+def test_coverage_artifacts_match_and_combine_after_downloading_both():
+    jobs = workflow()["jobs"]
+    uploads = {}
+    for key in ("static", "database"):
+        for step in jobs[key]["steps"]:
+            if step.get("uses", "").startswith("actions/upload-artifact@"):
+                uploads[step["with"]["name"]] = (key, step["with"])
+    downloads = [
+        step["with"]
+        for step in jobs["coverage"]["steps"]
+        if step.get("uses", "").startswith("actions/download-artifact@")
+    ]
+    assert {d["name"] for d in downloads} == {"coverage-static", "coverage-database"}
+    for download in downloads:
+        key, upload = uploads[download["name"]]
+        assert upload["overwrite"] is True and upload["if-no-files-found"] == "error"
+    steps = jobs["coverage"]["steps"]
+    last_download = max(
+        i for i, step in enumerate(steps) if step.get("uses", "").startswith("actions/download-")
+    )
+    combine = next(i for i, step in enumerate(steps) if "coverage combine" in step.get("run", ""))
+    gate = next(i for i, step in enumerate(steps) if "--floor branch_floor" in step.get("run", ""))
+    assert last_download < combine <= gate
+
+
+def test_database_coverage_upload_matches_the_real_parallel_naming():
+    import tomllib
+
+    run = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["coverage"][
+        "run"
+    ]
+    steps = workflow()["jobs"]["database"]["steps"]
+    upload = next(s for s in steps if s.get("uses", "").startswith("actions/upload-artifact@"))
+    merge = next(i for i, s in enumerate(steps) if "coverage combine" in s.get("run", ""))
+    runner = next(i for i, s in enumerate(steps) if "coverage run" in s.get("run", ""))
+    # With parallel = true `coverage run` only writes COVERAGE_FILE.<host>.pid<N>.<rand>; the
+    # plain name that the upload reads exists only after `coverage combine`.
+    assert run["parallel"] is True
+    assert runner < merge < steps.index(upload)
+    assert steps[merge]["env"]["COVERAGE_FILE"] == steps[runner]["env"]["COVERAGE_FILE"]
+    assert upload["with"]["path"].endswith(steps[merge]["env"]["COVERAGE_FILE"].split("}}")[-1])

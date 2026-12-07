@@ -219,6 +219,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-static
+          overwrite: true
           path: ${{ runner.temp }}/coverage-static.data
           retention-days: 3
           if-no-files-found: error
@@ -390,10 +391,17 @@ jobs:
             --receipt-dir "$RUNNER_TEMP/knowledge-http" --source-dir "$GITHUB_WORKSPACE" \
             --with-index-jobs --with-evaluation-tests
 
+      - name: Merge the parallel database coverage files into one
+        # [tool.coverage.run] parallel = true: `coverage run` writes COVERAGE_FILE.<host>.pid<N>.<rand>,
+        # never the plain name. Combining also remaps subprocess paths through [tool.coverage.paths].
+        env:
+          COVERAGE_FILE: ${{ github.workspace }}/.coverage.database
+        run: uv run coverage combine -q
       - name: Upload database coverage data (combined in the coverage job)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-database
+          overwrite: true
           path: ${{ github.workspace }}/.coverage.database
           retention-days: 3
           if-no-files-found: error
@@ -441,6 +449,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-database
+          overwrite: true
           path: ${{ runner.temp }}/coverage-database
       - name: Combined branch coverage (static + database) against the floor
         run: |
