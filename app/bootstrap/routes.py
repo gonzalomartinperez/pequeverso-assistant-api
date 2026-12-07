@@ -21,6 +21,7 @@ from app.presentation.http import (
 )
 from app.presentation.middleware import OriginMiddleware, RequestContextMiddleware
 from app.presentation.operations import build_router as build_operations_router
+from app.presentation.problem import install_problem_openapi
 from app.presentation.product_analytics import AnalyticsBodyLimitMiddleware
 from app.presentation.product_analytics import build_router as build_analytics_router
 
@@ -153,5 +154,6 @@ def build_http_app(
     )
     _include_routers(app, wiring)
     install_error_handlers(app)
+    install_problem_openapi(app)
     _install_middleware(app, wiring)
     return app

@@ -1,6 +1,6 @@
 {
   "contract_version": "1",
-  "contract_revision": "1.7",
+  "contract_revision": "1.8",
   "schema_version": "1",
   "artifacts": {
     "analytics-semantics.examples.json": "34052250e924003f7b4f060f271d2fbcaa5be847a8de78060cf9925f5b845b92",
@@ -23,7 +23,7 @@
     "examples/run-progress/understanding.json": "d3c5608f60388f8fba4b1f295da6076a1f4b40b33f73529df000771b7f99f29d",
     "examples/run-progress/verifying.json": "e7aa6bd235a36be4e7af5cec13297bf0ab78190b40a3734eb8834129ae96257b",
     "examples/run-progress/writing.json": "204d7871517cdb0bef28d6eabb28add23556e97282aa31e4bf1f80870e708a18",
-    "examples/session.created.json": "17f1b212233e93ccfd9dc9224b7b3f56d831f81247d284595c6bccb3ffb134b9",
+    "examples/session.created.json": "575b016b9e511894de3dc9ced45bfceb1b953f11e9776bf9b70cfcaa8f82a976",
     "examples/stream.affiliate.sse": "8896c3aed323c25442166d7d8d243d337a255fd76250dce24f85a0c5873932c1",
     "examples/stream.answer-replaced.sse": "e1147bbd3f4844a0c492f42566b1d168f253c2694660c8eb79d436b9f07b76f7",
     "examples/stream.blocks.sse": "4d28e9cf58a092e0f47029101d442665b46c9bdb34395db4cae8f3f732a4f971",
@@ -37,7 +37,7 @@
     "examples/stream.recommendation.sse": "1f6ffa97945f29cbe21c09f883c9ada50fa0e72907cc1f801f96f2c1bf09cbc8",
     "examples/stream.unknown-policy.sse": "48714ab31eb92951c05b365ca6e518279c5624aeb53507cea178ac6b9763a1c5",
     "openapi.internal.json": "12300e5b67dca927d9a36ac81d3d6abc97f310f5952502d42ecd679b351e2839",
-    "openapi.json": "1107dfa6f696686a28efbdef1fcdbc175cdd9a15490035fb42ba27680f792957",
+    "openapi.json": "df4f99423d97b411af341c75f5db54e57578ab109ee96af15470bedc6d463683",
     "ops.schema.json": "ba87eb6af562e3f5eedf7d0fe9efaed1e5624651fc8df51c85ecc9b69420da35",
     "ops.telemetry.schema.json": "689c7b3cc976b0979e5a8616a7399269014d2a2b466a41ca9796e127bbc7daec",
     "product-analytics.schema.json": "cfa654b84562b48e18d1e8a4e10c3c24286762d48bdeb16ab4fd1cd7a5777561",

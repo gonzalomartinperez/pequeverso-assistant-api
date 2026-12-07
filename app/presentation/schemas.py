@@ -104,7 +104,7 @@ Notice = Literal[
     "answer_replaced", "payment_data_refused", "contact_data_redacted", "language_unsupported"
 ]
 Locale = Literal["es", "en"]
-CONTRACT_REVISION = "1.7"
+CONTRACT_REVISION = "1.8"
 
 
 class MessageOut(_Out):
@@ -344,3 +344,18 @@ class ErrorOut(_Out):
     """Wrap error details in the standard v1 response envelope."""
 
     error: ErrorBody
+
+
+class ProblemOut(_Out):
+    """RFC 9457 problem details, served only to clients that send `Accept: application/problem+json` (since 1.8)."""
+
+    type: str = Field(
+        pattern=r"^urn:pequeverso:error:[a-z_]+$",
+        description="`urn:pequeverso:error:<code>`; an opaque stable identifier, not a link.",
+    )
+    title: str = Field(description="Fixed English title per code, never request-specific.")
+    status: int = Field(description="The HTTP status of the response.")
+    detail: str = Field(description="English, for developers; same text as `error.message`.")
+    instance: str = Field(pattern=r"^urn:request:.+$", description="`urn:request:<request_id>`.")
+    code: str = Field(description="Same value as `error.code`; the stable switch key.")
+    retryable: bool
