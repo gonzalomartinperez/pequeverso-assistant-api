@@ -95,4 +95,3 @@ events and on schedule. The engineering-standards sandbox verified grouped coold
 As of 2026-12-07 the Python 3.15 application base bump stays held: `zstandard` 0.26.0 is the first
 release with cp315 wheels and is inside the seven-day cooldown, and the owner chose to keep the
 cooldown with no exception. Re-evaluate when the cooldown passes and the weekly PR rebases.
-

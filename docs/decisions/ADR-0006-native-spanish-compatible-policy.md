@@ -59,4 +59,3 @@ the retrieval ratchet (recall@3 about 0.63 in the fixture lane) mostly measures 
 Italian and German queries against the Spanish catalog; that limit is accepted and documented
 here, not a defect to close. Cross-lingual retrieval is not planned, and the golden set is not
 padded with easy cases to raise the number. The ratchet value is not loosened.
-
