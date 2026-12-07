@@ -149,3 +149,23 @@ def test_an_expired_quarantine_fails_and_the_deadline_day_still_passes(
     assert any("quarantine expired" in p for p in _quarantined("2026-12-09", monkeypatch))
     assert _quarantined("2026-12-10", monkeypatch) == []
     assert _quarantined("2026-12-11", monkeypatch) == []
+
+
+# --- provenance dates are real dates ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"created": "2026-13-01"}, "created '2026-13-01' is not a YYYY-MM-DD date"),
+        ({"created": "20261114"}, "is not a YYYY-MM-DD date"),
+        ({"last_verified": "yesterday"}, "last_verified 'yesterday' is not a YYYY-MM-DD date"),
+        (
+            {"created": "2026-11-20", "last_verified": "2026-11-14"},
+            "last_verified is before created",
+        ),
+        ({"last_verified": "2999-01-01"}, "last_verified is in the future"),
+    ],
+)
+def test_provenance_dates_are_validated(changes: dict[str, str], message: str) -> None:
+    assert any(message in problem for problem in _problems(_with(0, **changes)))
