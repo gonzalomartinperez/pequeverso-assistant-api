@@ -110,6 +110,7 @@
         "static",
         "container",
         "database",
+        "coverage",
         "secrets",
         "security"
       ],
@@ -132,7 +133,8 @@
       ],
       "adds": [
         "static",
-        "database"
+        "database",
+        "coverage"
       ],
       "budgetP50Minutes": 15,
       "budgetP95Minutes": 30
@@ -147,7 +149,8 @@
         "static",
         "secrets",
         "container",
-        "database"
+        "database",
+        "coverage"
       ],
       "budgetP50Minutes": 3
     },
