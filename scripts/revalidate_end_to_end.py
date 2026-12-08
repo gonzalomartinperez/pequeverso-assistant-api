@@ -26,6 +26,41 @@ from scripts.resume_end_to_end import verify_existing_budget
 MAX_REVALIDATION_QUERIES = 64
 
 
+def _require_policy_expectations(manifest: dict[str, Any]) -> None:
+    expected_keys = {
+        f"{c['id']}:{n + 1}" for c in manifest["cases"] for n, _ in enumerate(c["turns"])
+    }
+    expectations = manifest.get("policy_expected_languages")
+    if (
+        not isinstance(expectations, dict)
+        or set(expectations) != expected_keys
+        or any(value not in ("es", "unsupported") for value in expectations.values())
+    ):
+        raise ValueError(
+            "each turn needs an explicit Spanish-policy expectation outside baseline cases"
+        )
+
+
+def _case_kind(case: dict[str, Any], by_id: dict[str, Any], ids: set[str]) -> str:
+    """Validate one manifest case and return `repeat` (unchanged baseline) or `variant` (new)."""
+    case_id = case["id"]
+    if not isinstance(case_id, str) or case_id in ids:
+        raise ValueError("revalidation ids must be unique strings")
+    ids.add(case_id)
+    turns = case["turns"]
+    if not turns or any(
+        not isinstance(t.get("question"), str) or not 1 <= len(t["question"]) <= 4000 for t in turns
+    ):
+        raise ValueError("revalidation needs bounded nonempty visitor turns")
+    if case_id in by_id:
+        if case != by_id[case_id]:
+            raise ValueError("a repeated baseline case must remain unchanged")
+        return "repeat"
+    if case_id.startswith("revalidation-") and case.get("relation") == "new_variant":
+        return "variant"
+    raise ValueError("new cases must be explicitly identified as revalidation variants")
+
+
 def validate_matrix(manifest: dict[str, Any], baseline: dict[str, Any]) -> dict[str, int]:
     """Reject changed baseline cases, duplicate keys and an unbounded new paid matrix."""
     originals = baseline["cases"]
@@ -39,25 +74,10 @@ def validate_matrix(manifest: dict[str, Any], baseline: dict[str, Any]) -> dict[
     ids: set[str] = set()
     repeats = variants = queries = 0
     for case in manifest["cases"]:
-        case_id = case["id"]
-        if not isinstance(case_id, str) or case_id in ids:
-            raise ValueError("revalidation ids must be unique strings")
-        ids.add(case_id)
-        turns = case["turns"]
-        if not turns or any(
-            not isinstance(t.get("question"), str) or not 1 <= len(t["question"]) <= 4000
-            for t in turns
-        ):
-            raise ValueError("revalidation needs bounded nonempty visitor turns")
-        if case_id in by_id:
-            if case != by_id[case_id]:
-                raise ValueError("a repeated baseline case must remain unchanged")
-            repeats += 1
-        elif case_id.startswith("revalidation-") and case.get("relation") == "new_variant":
-            variants += 1
-        else:
-            raise ValueError("new cases must be explicitly identified as revalidation variants")
-        queries += len(turns)
+        kind = _case_kind(case, by_id, ids)
+        repeats += kind == "repeat"
+        variants += kind == "variant"
+        queries += len(case["turns"])
     if not repeats or not variants or not 1 <= queries <= MAX_REVALIDATION_QUERIES:
         raise ValueError(
             "revalidation must mix unchanged affected cases and new variants within 64 queries"
@@ -66,18 +86,7 @@ def validate_matrix(manifest: dict[str, Any], baseline: dict[str, Any]) -> dict[
         raise ValueError("declared query count does not match the frozen cases")
     if manifest.get("reply_policy") != "spanish_native":
         raise ValueError("the current revalidation must declare the Spanish native policy")
-    expected_keys = {
-        f"{c['id']}:{n + 1}" for c in manifest["cases"] for n, _ in enumerate(c["turns"])
-    }
-    expectations = manifest.get("policy_expected_languages")
-    if (
-        not isinstance(expectations, dict)
-        or set(expectations) != expected_keys
-        or any(value not in ("es", "unsupported") for value in expectations.values())
-    ):
-        raise ValueError(
-            "each turn needs an explicit Spanish-policy expectation outside baseline cases"
-        )
+    _require_policy_expectations(manifest)
     return {"queries": queries, "repeated_cases": repeats, "new_variant_cases": variants}
 
 

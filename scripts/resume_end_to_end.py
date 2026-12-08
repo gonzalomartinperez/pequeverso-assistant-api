@@ -50,6 +50,34 @@ def verify_existing_budget(previous: Path, state: Path, terminal_only: bool) -> 
         raise ValueError("the shared budget is stopped; never reset it for continuation")
 
 
+def _inflight_completion(
+    checkpoint_file: Path, allowed: set[tuple[str, int]], completed: set[tuple[str, int]]
+) -> dict[str, Any] | None:
+    """Accept a fully completed in-flight turn (adding it to `completed`); refuse anything else."""
+    if not checkpoint_file.exists():
+        return None
+    checkpoint = json.loads(checkpoint_file.read_text())
+    key = (checkpoint["case_id"], checkpoint["turn"])
+    if key not in allowed:
+        raise ValueError("unknown inflight turn")
+    if key in completed:
+        return None
+    events = checkpoint["events"]
+    if (
+        not events
+        or events[-1]["type"] != "run.completed"
+        or sum(e["type"] == "message.completed" for e in events) != 1
+    ):
+        raise ValueError("inflight request has no final completion; never retry it automatically")
+    completed.add(key)
+    return {
+        "case_id": key[0],
+        "turn": key[1],
+        "proof": "message.completed and run.completed in immutable inflight checkpoint",
+        "http_history_and_replay_verified": False,
+    }
+
+
 def remaining_cases(
     manifest: dict[str, Any], previous: Path
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -67,30 +95,8 @@ def remaining_cases(
         if key not in allowed or key in completed or row["terminal"] != ["run.completed"]:
             raise ValueError("previous answer checkpoint is not safely resumable")
         completed.add(key)
-    terminal_only: dict[str, Any] | None = None
     checkpoint_file = previous / "inflight.json"
-    if checkpoint_file.exists():
-        checkpoint = json.loads(checkpoint_file.read_text())
-        key = (checkpoint["case_id"], checkpoint["turn"])
-        if key not in allowed:
-            raise ValueError("unknown inflight turn")
-        if key not in completed:
-            events = checkpoint["events"]
-            if (
-                not events
-                or events[-1]["type"] != "run.completed"
-                or sum(e["type"] == "message.completed" for e in events) != 1
-            ):
-                raise ValueError(
-                    "inflight request has no final completion; never retry it automatically"
-                )
-            completed.add(key)
-            terminal_only = {
-                "case_id": key[0],
-                "turn": key[1],
-                "proof": "message.completed and run.completed in immutable inflight checkpoint",
-                "http_history_and_replay_verified": False,
-            }
+    terminal_only = _inflight_completion(checkpoint_file, allowed, completed)
     remaining = []
     for case in manifest["cases"]:
         keys = {(case["id"], n + 1) for n, _ in enumerate(case["turns"])}
