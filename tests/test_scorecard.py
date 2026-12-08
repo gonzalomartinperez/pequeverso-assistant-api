@@ -3,16 +3,12 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from scripts import scorecard
 from scripts.scorecard import Metric
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
 
 GOLDEN_OK = {"overall": {"items": 60, "passed": 60}}
 LOAD = {  # a 2026-11-14 nightly measurement
@@ -122,9 +118,9 @@ def test_nightly_workflow_is_pinned_least_privilege_and_secret_free() -> None:
     assert workflow["env"]["ALLOW_PAID_AI"] == "false"
     assert set(workflow["jobs"]) == {"nightly", "schemathesis", "scorecard-inputs"}
     for name, each in workflow["jobs"].items():
-        # Only the inputs job may read the Actions API, and only that.
+        # Only the inputs job may read the Actions API and code-scanning alerts, and only that.
         expected = {"contents": "read"} | (
-            {"actions": "read"} if name == "scorecard-inputs" else {}
+            {"actions": "read", "security-events": "read"} if name == "scorecard-inputs" else {}
         )
         assert each["permissions"] == expected
         assert each["timeout-minutes"] <= 75
@@ -235,7 +231,9 @@ def test_every_axis_has_a_criterion_and_unmeasured_ones_block_the_m6_claim(
     assert all(document["axes"][axis]["criteria"] for axis in scorecard.AXES)
     claim = document["m6_pass_claim"]
     assert claim["allowed"] is False
-    assert {"open_security_alerts", "consumer_decoder_job_green"} <= set(claim["blockers"])
+    assert {"open_security_alerts", "consumer_decoder_job_green"} <= set(
+        claim["blockers"]
+    )  # no inputs
 
 
 def test_m6_claim_is_blocked_when_an_axis_has_no_metric_and_open_only_when_all_ok() -> None:
@@ -439,10 +437,11 @@ def test_nightly_passes_the_inputs_job_artifacts_to_the_scorecard() -> None:
     text = (scorecard.ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
     jobs = yaml.safe_load(text)["jobs"]
     assert jobs["nightly"]["needs"] == "scorecard-inputs"
-    assert "--ci-history" in text and "--consumers" in text
+    assert "--ci-history" in text and "--consumers" in text and "--alerts" in text
     inputs = "\\n".join(step.get("run", "") for step in jobs["scorecard-inputs"]["steps"])
     assert "scripts.ci_history collect" in inputs and "consumer-decoders.yml" in inputs
-    assert all(step.get("continue-on-error") for step in jobs["scorecard-inputs"]["steps"][1:3])
+    assert all(step.get("continue-on-error") for step in jobs["scorecard-inputs"]["steps"][1:4])
+    assert "scripts.code_scanning_alerts collect" in inputs
     assert "--branch develop" in inputs and "consumers-raw" in inputs and "-le 1048576" in inputs
 
 
@@ -564,3 +563,74 @@ def test_complexity_metrics_compare_tooling_against_its_baseline(
     # A new tooling function, an increase, and any shipped function above the baseline all count.
     assert run({"scripts/old.py::big": 14, "scripts/new.py::f": 11}) == {"count": 2.0, "max": 14.0}
     assert run({"app/y.py::z": 12}) == {"count": 1.0, "max": 12.0}
+
+
+def test_open_security_alerts_use_the_codeql_count_and_openssf_is_informational(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    metrics = {m.name: m for m in scorecard.axis_metrics(None, None, {"codeql": 0, "scorecard": 4})}
+    assert metrics["open_security_alerts"].status == "ok"
+    assert metrics["open_openssf_scorecard_alerts"].status == "informational"
+    worse = {m.name: m for m in scorecard.axis_metrics(None, None, {"codeql": 2, "scorecard": 0})}
+    assert worse["open_security_alerts"].status == "regressed"
+    for bad in (None, {}, {"codeql": "0"}, {"codeql": True}, {"codeql": -1}, {"codeql": 1.5}):
+        unmeasured = {m.name: m for m in scorecard.axis_metrics(None, None, bad)}
+        assert unmeasured["open_security_alerts"].status == "unmeasured"
+
+
+def test_error_contract_cases_come_from_the_status_sweep_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    assert scorecard.error_contract_cases() == scorecard._error_contract_floor()
+    metric = {m.name: m for m in scorecard.axis_metrics()}["error_contract_cases_checked"]
+    assert metric.status == "ok"
+
+
+def test_error_contract_cases_are_unmeasured_when_the_sweep_is_incomplete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib
+
+    sweep = importlib.import_module("tests.test_openapi_status_sweep")
+    trimmed = dict(sweep.UNREACHABLE)
+    trimmed.popitem()
+    monkeypatch.setattr(sweep, "UNREACHABLE", trimmed)
+    assert scorecard.error_contract_cases() is None
+
+    def boom(*_args: object) -> None:
+        raise RuntimeError("cannot load")
+
+    monkeypatch.setattr(importlib, "import_module", boom)
+    assert scorecard.error_contract_cases() is None
+
+
+def test_the_status_sweep_driver_contract_is_pinned(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import importlib
+    import inspect
+    from contextlib import ExitStack
+
+    sweep = importlib.import_module("tests.test_openapi_status_sweep")
+    assert list(inspect.signature(sweep._drivers).parameters) == ["tmp_path", "stack"]
+    with ExitStack() as stack:
+        drivers = sweep._drivers(Path("/nonexistent"), stack)
+    assert drivers
+    assert all(
+        isinstance(key, tuple) and len(key) == 2 and callable(call) for key, call in drivers.items()
+    )
+    assert all(isinstance(reason, str) and reason for reason in sweep.UNREACHABLE.values())
+    # An empty reason makes the criterion unmeasured; a load failure names the exception type.
+    monkeypatch.setitem(sweep.UNREACHABLE, next(iter(sweep.UNREACHABLE)), "")
+    assert scorecard.error_contract_cases() is None
+    monkeypatch.setattr(importlib, "import_module", lambda _name: (_ for _ in ()).throw(KeyError()))
+    assert scorecard.error_contract_cases() is None
+    assert "KeyError" in capsys.readouterr().err
+
+
+def test_other_tool_alerts_are_informational(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    metrics = {m.name: m for m in scorecard.axis_metrics(None, None, {"codeql": 0, "other": 5})}
+    assert metrics["open_other_tool_alerts"].status == "informational"

@@ -11,6 +11,9 @@ entry below predates this format and is kept as written.
 
 ### Added
 
+- Scorecard (gap lane C): D5 open CodeQL alerts and P1 error-contract cases are measured from real
+  inputs (code-scanning alert counts in the nightly inputs job; the status sweep tables); OpenSSF
+  alerts are informational.
 - Scorecard (gap lane C): a criterion for every axis, explicit `unmeasured` markers, and an
   `m6_pass_claim` field that stays blocked while anything is unmeasured or regressed. Also in this
   lane (separate PRs): real skill activation evals and a package-specific licence allowlist
