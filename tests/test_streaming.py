@@ -35,6 +35,10 @@ GOOD = answer_json(
     references=[{"kind": "product", "id": "grafismo-fonetico"}],
 )
 
+# Hang guard for explicit-signal waits (stream active, keep-alive seen, thread done): never an
+# assertion about speed, only the point where a missed signal becomes a failure instead of a hang.
+HANG_GUARD = 60
+
 
 def test_cleanup_drain_cannot_spin_before_done_callbacks_run() -> None:
     # An outer process watchdog is necessary: a busy loop starves asyncio.timeout itself.
@@ -53,7 +57,7 @@ asyncio.run(main())
     subprocess.run(  # noqa: S603 - fixed Python program, no external inputs or provider
         [sys.executable, "-c", script],
         cwd=Path(__file__).resolve().parents[1],
-        timeout=5,
+        timeout=HANG_GUARD,
         check=True,
         capture_output=True,
     )
@@ -117,7 +121,7 @@ def test_failures_and_timeouts_end_with_one_terminal_event(tmp_path: Path) -> No
     ):
         with (
             live_server(tmp_path / code, provider, **overrides) as url,
-            httpx.Client(base_url=url, timeout=10) as http,
+            httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
         ):
             csrf = _session(http)
             events = _ask(http, csrf, "key-0000001")
@@ -141,7 +145,7 @@ def test_cancel_endpoint_stops_a_silent_provider_with_heartbeats(tmp_path: Path)
     provider = ScriptedProvider(hang=True)
     with (
         live_server(tmp_path, provider, heartbeat_seconds=0.2, run_timeout_seconds=20) as url,
-        httpx.Client(base_url=url, timeout=10) as http,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
     ):
         csrf = _session(http)
         chunks: list[str] = []
@@ -155,19 +159,21 @@ def test_cancel_endpoint_stops_a_silent_provider_with_heartbeats(tmp_path: Path)
                 json={"content": "Hola"},
             ) as r:
                 run_id.append(r.headers["x-run-id"])
-                chunks.extend(r.iter_text())
+                for chunk in r.iter_text():
+                    chunks.append(chunk)  # noqa: PERF402 - the main thread watches it live
 
         thread = threading.Thread(target=consume)
         thread.start()
-        deadline = time.monotonic() + 5
-        while not run_id and time.monotonic() < deadline:
+        # Cancel only after the silent run has really produced a keep-alive: a signal, not a sleep.
+        deadline = time.monotonic() + HANG_GUARD
+        while time.monotonic() < deadline and not any(": keep-alive" in c for c in list(chunks)):
             time.sleep(0.02)
-        time.sleep(0.6)
+        assert run_id and any(": keep-alive" in c for c in list(chunks))
         cancel = http.post(
             f"/api/v1/runs/{run_id[0]}/cancel", headers={**JSON_HEADERS, "X-CSRF-Token": csrf}
         )
         assert cancel.status_code == 202
-        thread.join(5)
+        thread.join(HANG_GUARD)
         body = "".join(chunks)
         assert ": keep-alive" in body
         events = parse_sse(body)
@@ -190,7 +196,7 @@ def test_client_disconnect_cancels_upstream_and_stores_nothing_partial(tmp_path:
     )
     with (
         live_server(tmp_path, provider, max_concurrent_runs=1) as url,
-        httpx.Client(base_url=url, timeout=10) as http,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
     ):
         csrf = _session(http)
         with http.stream(
@@ -202,7 +208,7 @@ def test_client_disconnect_cancels_upstream_and_stores_nothing_partial(tmp_path:
             for chunk in r.iter_text():
                 if "message.delta" in chunk:
                     break
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + HANG_GUARD
         while provider.closed == 0 and time.monotonic() < deadline:
             time.sleep(0.02)
         assert provider.closed == 1
@@ -217,8 +223,8 @@ def test_one_active_run_per_session_and_global_concurrency(tmp_path: Path) -> No
     provider = ScriptedProvider(hang=True)
     with (
         live_server(tmp_path, provider, run_timeout_seconds=2, max_concurrent_runs=1) as url,
-        httpx.Client(base_url=url, timeout=10) as http,
-        httpx.Client(base_url=url, timeout=10) as other,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as other,
     ):
         csrf = _session(http)
         other_csrf = _session(other)
@@ -237,7 +243,7 @@ def test_one_active_run_per_session_and_global_concurrency(tmp_path: Path) -> No
 
         thread = threading.Thread(target=consume)
         thread.start()
-        started.wait(5)
+        assert started.wait(HANG_GUARD)
         same = http.post(
             "/api/v1/messages", headers=_headers(csrf, "key-0000002"), json={"content": "Otra"}
         )
@@ -252,11 +258,11 @@ def test_one_active_run_per_session_and_global_concurrency(tmp_path: Path) -> No
             and busy.json()["error"]["code"] == "busy"
             and busy.headers["retry-after"]
         )
-        thread.join(6)
+        thread.join(HANG_GUARD)
 
 
 def test_origin_is_enforced_on_the_real_server(tmp_path: Path) -> None:
-    with live_server(tmp_path) as url, httpx.Client(base_url=url, timeout=10) as http:
+    with live_server(tmp_path) as url, httpx.Client(base_url=url, timeout=HANG_GUARD) as http:
         assert (
             http.post(
                 "/api/v1/session",
@@ -279,7 +285,7 @@ def test_delete_cancels_silent_provider_before_erasing_session(tmp_path: Path) -
     provider = ScriptedProvider(hang=True, usage=None)
     with (
         live_server(tmp_path, provider, max_concurrent_runs=1) as url,
-        httpx.Client(base_url=url, timeout=10) as http,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
     ):
         csrf = _session(http)
         started = threading.Event()
@@ -298,16 +304,16 @@ def test_delete_cancels_silent_provider_before_erasing_session(tmp_path: Path) -
 
         thread = threading.Thread(target=consume)
         thread.start()
-        assert started.wait(5)
+        assert started.wait(HANG_GUARD)
         # The SSE headers precede the first provider anext: wait until the controlled
         # provider really started, so this tests cancellation of a live generation.
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + HANG_GUARD
         while not provider.calls and time.monotonic() < deadline:
             time.sleep(0.01)
         assert len(provider.calls) == 1
         deleted = http.delete("/api/v1/session", headers={**JSON_HEADERS, "X-CSRF-Token": csrf})
         assert deleted.status_code == 204
-        thread.join(5)
+        thread.join(HANG_GUARD)
         assert not thread.is_alive() and provider.closed == 1
         assert parse_sse("".join(chunks))[-1]["type"] == "run.cancelled"
         with closing(sqlite3.connect(tmp_path / "test.sqlite3")) as database:
@@ -340,11 +346,14 @@ def test_admission_revalidates_session_when_delete_wins_after_dependency_resolut
         if not paused:
             paused = True
             resolved.set()
-            assert await asyncio.to_thread(release.wait, 5)
+            assert await asyncio.to_thread(release.wait, HANG_GUARD)
         return session
 
     monkeypatch.setattr(SessionService, "require", resolve_then_pause)
-    with live_server(tmp_path, provider) as url, httpx.Client(base_url=url, timeout=10) as http:
+    with (
+        live_server(tmp_path, provider) as url,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
+    ):
         csrf = _session(http)
         responses: list[httpx.Response] = []
 
@@ -360,12 +369,12 @@ def test_admission_revalidates_session_when_delete_wins_after_dependency_resolut
         thread = threading.Thread(target=ask_before_delete)
         thread.start()
         try:
-            assert resolved.wait(5)
+            assert resolved.wait(HANG_GUARD)
             deleted = http.delete("/api/v1/session", headers={**JSON_HEADERS, "X-CSRF-Token": csrf})
             assert deleted.status_code == 204
         finally:
             release.set()
-            thread.join(5)
+            thread.join(HANG_GUARD)
         assert not thread.is_alive()
         assert responses[0].status_code == 401
         assert responses[0].json()["error"]["code"] == "session_expired"
@@ -389,7 +398,10 @@ def test_touch_failure_after_admission_closes_run_without_provider_call(
         raise RuntimeError("synthetic session persistence failure")
 
     monkeypatch.setattr(SessionService, "touch", fail_touch)
-    with live_server(tmp_path, provider) as url, httpx.Client(base_url=url, timeout=10) as http:
+    with (
+        live_server(tmp_path, provider) as url,
+        httpx.Client(base_url=url, timeout=HANG_GUARD) as http,
+    ):
         csrf = _session(http)
         response = http.post(
             "/api/v1/messages",
