@@ -54,6 +54,10 @@ const ops = (await import(
   pathToFileURL(join(resolve(backoffice), "src/features/operations/adapters/validate.ts")).href
 )) as { parseOpsSummary: (value: unknown) => unknown };
 
+const errors = (await import(
+  pathToFileURL(join(resolve(storefront), "src/features/assistant/adapters/validate.ts")).href
+)) as { parseErrorBody: (value: unknown) => { code: string; retryable: boolean } | null };
+
 const outcomes: Outcome[] = [];
 function record(consumer: string, name: string, run: () => void): void {
   const key = `${consumer}:${name}`;
@@ -83,6 +87,25 @@ for (const file of readdirSync(examples).filter((name) => name.endsWith(".sse"))
     for (const [event, payload] of parsed) sse.validateEvent(payload, event);
   });
 }
+/** Every code of an error example must decode to the code and retryability it carries. */
+function decodeErrors(file: string, shape: "envelope" | "problem"): void {
+  const bodies = JSON.parse(readFileSync(join(examples, file), "utf8")) as Record<
+    string,
+    { retryable?: boolean; error?: { retryable?: boolean } }
+  >;
+  for (const [code, body] of Object.entries(bodies)) {
+    const parsed = errors.parseErrorBody(body);
+    if (parsed === null) throw new Error(`${code}: not decoded as the v1 error envelope (${shape} shape)`);
+    if (parsed.code !== code) throw new Error(`${code}: decoded as ${parsed.code}`);
+    const published = shape === "envelope" ? body.error?.retryable : body.retryable;
+    if (parsed.retryable !== published) {
+      throw new Error(`${code}: decoded retryable ${parsed.retryable}, published ${published}`);
+    }
+  }
+}
+record("storefront", "errors.json", () => decodeErrors("errors.json", "envelope"));
+// Opt-in problem details (revision 1.8): the storefront never sends Accept: application/problem+json.
+record("storefront", "errors.problem.json", () => decodeErrors("errors.problem.json", "problem"));
 record("backoffice", "ops.summary.json", () => {
   ops.parseOpsSummary(JSON.parse(readFileSync(join(examples, "ops.summary.json"), "utf8")));
 });

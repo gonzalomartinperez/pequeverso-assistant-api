@@ -1,0 +1,146 @@
+{
+  "invalid_request": {
+    "type": "urn:pequeverso:error:invalid_request",
+    "title": "Invalid request",
+    "status": 422,
+    "detail": "The request is invalid.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "invalid_request",
+    "retryable": false
+  },
+  "origin_denied": {
+    "type": "urn:pequeverso:error:origin_denied",
+    "title": "Origin not allowed",
+    "status": 403,
+    "detail": "Origin not allowed.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "origin_denied",
+    "retryable": false
+  },
+  "csrf_failed": {
+    "type": "urn:pequeverso:error:csrf_failed",
+    "title": "CSRF validation failed",
+    "status": 403,
+    "detail": "Missing or invalid CSRF token.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "csrf_failed",
+    "retryable": false
+  },
+  "session_expired": {
+    "type": "urn:pequeverso:error:session_expired",
+    "title": "Session missing or expired",
+    "status": 401,
+    "detail": "No active session; open a new one.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "session_expired",
+    "retryable": false
+  },
+  "rate_limited": {
+    "type": "urn:pequeverso:error:rate_limited",
+    "title": "Too many requests",
+    "status": 429,
+    "detail": "Too many requests; try again later.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "rate_limited",
+    "retryable": false
+  },
+  "busy": {
+    "type": "urn:pequeverso:error:busy",
+    "title": "Assistant busy",
+    "status": 503,
+    "detail": "The assistant is busy; retry shortly.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "busy",
+    "retryable": true
+  },
+  "run_in_progress": {
+    "type": "urn:pequeverso:error:run_in_progress",
+    "title": "Run in progress",
+    "status": 409,
+    "detail": "Another answer is still being generated for this session.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "run_in_progress",
+    "retryable": false
+  },
+  "idempotency_conflict": {
+    "type": "urn:pequeverso:error:idempotency_conflict",
+    "title": "Idempotency conflict",
+    "status": 409,
+    "detail": "This Idempotency-Key was already used for a different or failed request.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "idempotency_conflict",
+    "retryable": false
+  },
+  "run_not_found": {
+    "type": "urn:pequeverso:error:run_not_found",
+    "title": "Run not found",
+    "status": 404,
+    "detail": "No active run with this id in this session.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "run_not_found",
+    "retryable": false
+  },
+  "budget_exhausted": {
+    "type": "urn:pequeverso:error:budget_exhausted",
+    "title": "Usage budget exhausted",
+    "status": 503,
+    "detail": "The assistant reached its usage budget for now.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "budget_exhausted",
+    "retryable": false
+  },
+  "assistant_disabled": {
+    "type": "urn:pequeverso:error:assistant_disabled",
+    "title": "Assistant disabled",
+    "status": 503,
+    "detail": "The assistant is disabled.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "assistant_disabled",
+    "retryable": false
+  },
+  "catalog_unavailable": {
+    "type": "urn:pequeverso:error:catalog_unavailable",
+    "title": "Catalog unavailable",
+    "status": 503,
+    "detail": "Catalog data is unavailable.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "catalog_unavailable",
+    "retryable": true
+  },
+  "provider_unavailable": {
+    "type": "urn:pequeverso:error:provider_unavailable",
+    "title": "Answer service unavailable",
+    "status": 503,
+    "detail": "The answer service is unavailable.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "provider_unavailable",
+    "retryable": true
+  },
+  "generation_failed": {
+    "type": "urn:pequeverso:error:generation_failed",
+    "title": "Generation failed",
+    "status": 502,
+    "detail": "The answer could not be generated.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "generation_failed",
+    "retryable": true
+  },
+  "timeout": {
+    "type": "urn:pequeverso:error:timeout",
+    "title": "Timeout",
+    "status": 504,
+    "detail": "The answer took too long.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "timeout",
+    "retryable": true
+  },
+  "dependency_unavailable": {
+    "type": "urn:pequeverso:error:dependency_unavailable",
+    "title": "Dependency unavailable",
+    "status": 503,
+    "detail": "A dependency is unavailable.",
+    "instance": "urn:request:req_EXAMPLE",
+    "code": "dependency_unavailable",
+    "retryable": true
+  }
+}
