@@ -14,6 +14,7 @@ not here.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import re
 import subprocess
@@ -387,8 +388,47 @@ def _check_status(command: list[str]) -> float | None:
     return float(done.returncode != 0)
 
 
+def _error_contract_floor() -> float | None:
+    data = _ratchet("error-contract.json")
+    value = data.get("cases_driven") if data else None
+    return None if isinstance(value, bool) or not isinstance(value, int) else float(value)
+
+
+def _count(report: dict[str, Any] | None, key: str) -> float | None:
+    """Return a non-negative whole count from an untrusted report (None when absent or invalid)."""
+    value = report.get(key) if isinstance(report, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return float(value)
+
+
+def error_contract_cases() -> float | None:
+    """Count the declared error statuses driven by real requests in the status sweep test.
+
+    Measured only when every declared 4xx/5xx status of the public spec is either driven or
+    classified unreachable with a reason (the sweep's own completeness check); otherwise, or when
+    the sweep cannot be loaded, it is unmeasured. Deterministic: it reads the sweep's tables.
+    """
+    from contextlib import ExitStack
+
+    try:
+        sweep = importlib.import_module("tests.test_openapi_status_sweep")
+
+        with ExitStack() as stack:
+            driven = set(sweep._drivers(Path("/nonexistent"), stack))
+        declared = set(sweep._error_statuses())
+        classified = set(sweep.UNREACHABLE)
+    except Exception:  # an unloadable sweep is an unmeasured input, never a crash
+        return None
+    if driven & classified or declared != driven | classified:
+        return None
+    return float(len(driven))
+
+
 def axis_metrics(
-    ci_history: dict[str, Any] | None = None, consumers: dict[str, Any] | None = None
+    ci_history: dict[str, Any] | None = None,
+    consumers: dict[str, Any] | None = None,
+    alerts: dict[str, Any] | None = None,
 ) -> list[Metric]:
     """Real inputs for the axes beyond the original five, or an explicit `unmeasured` marker.
 
@@ -405,7 +445,23 @@ def axis_metrics(
             "min",
             "ratchets/ci-duration.json",
         ),
-        Metric("open_security_alerts", "D5", None, 0.0, "max", "unmeasured: needs alert export"),
+        Metric(
+            "open_security_alerts",
+            "D5",
+            _count(alerts, "codeql"),
+            0.0,
+            "max",
+            "open CodeQL code-scanning alerts (--alerts)",
+        ),
+        Metric(
+            "open_openssf_scorecard_alerts",
+            "D5",
+            _count(alerts, "scorecard"),
+            0.0,
+            "max",
+            "open OpenSSF Scorecard alerts (--alerts); informational, owner-only items",
+            informational=True,
+        ),
         Metric(
             "ci_p95_to_baseline_ratio",
             "D4",
@@ -440,7 +496,12 @@ def axis_metrics(
             "scripts/docs_numbers.py",
         ),
         Metric(
-            "error_contract_cases_checked", "P1", None, None, "min", "unmeasured: no counted input"
+            "error_contract_cases_checked",
+            "P1",
+            error_contract_cases(),
+            _error_contract_floor(),
+            "min",
+            "tests/test_openapi_status_sweep.py tables",
         ),
         Metric(
             "contract_artifacts_stale",
@@ -537,6 +598,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--consumers", type=Path, help="tests/js/consumer-decoders.mts report (P5 and P6)"
     )
+    parser.add_argument(
+        "--alerts", type=Path, help="scripts.code_scanning_alerts collect report (D5)"
+    )
     parser.add_argument("--generated-at", default="", help="timestamp to record (ISO 8601)")
     parser.add_argument("--out", type=Path, default=Path("scorecard.json"))
     parser.add_argument("--skip-static", action="store_true", help="skip the working-tree metrics")
@@ -548,7 +612,11 @@ def main(argv: list[str] | None = None) -> int:
         *load_metrics(_read(args.load)),
         *mutation_metrics(),
         *([] if args.skip_static else retrieval_metrics()),
-        *([] if args.skip_static else axis_metrics(_read(args.ci_history), _read(args.consumers))),
+        *(
+            []
+            if args.skip_static
+            else axis_metrics(_read(args.ci_history), _read(args.consumers), _read(args.alerts))
+        ),
     ]
     document = build(metrics, _revision(), args.generated_at)
     # A requested input that was not produced or is unusable (a crashed step, no branch data, no

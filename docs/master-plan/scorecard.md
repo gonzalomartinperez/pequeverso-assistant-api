@@ -174,3 +174,18 @@ Automatic axes nightly and per release. Independent evaluator agent at M3, M6 an
   never a regression and never a blocker for `m6_pass_claim`. Only `mode: enforce` makes a ratio
   above the budget factor a regression. A missing or malformed history report is still `unmeasured`.
 
+### Security alerts and error-contract coverage (2026-12-08)
+
+- D5 `open_security_alerts` is the number of open CodeQL code-scanning alerts (target 0). The nightly
+  `scorecard-inputs` job, the only job with `actions: read` and `security-events: read`, runs
+  `scripts.code_scanning_alerts collect` (GET-only `gh api`, tool names only, validated, counts
+  written) and passes the file with `--alerts`. `open_openssf_scorecard_alerts` reports the OpenSSF
+  Scorecard alerts separately as `informational` (owner-only items; never a regression or a blocker).
+  A failed call, a missing file or an invalid count leaves the criterion `unmeasured`.
+- P1 `error_contract_cases_checked` is the number of declared 4xx/5xx statuses of the public spec
+  that `tests/test_openapi_status_sweep.py` drives with a real request (16 now, floor in
+  `ratchets/error-contract.json`, direction min). The scorecard reads the sweep's own driver and
+  `UNREACHABLE` tables, so it is deterministic. It is measured only when every declared error status
+  is driven or classified unreachable with a reason; an incomplete table or an unloadable sweep is
+  `unmeasured`. The nightly full suite already runs the sweep, so a failing case fails that job.
+
