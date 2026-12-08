@@ -185,6 +185,8 @@ pytest_add_cli_args_test_selection = [
     "tests/test_page_claims.py",
     "tests/test_budget_concurrency.py",
     "tests/test_embedding_budget.py",
+    "tests/test_embedding_budget_guarantees.py",
+    "tests/test_session_ownership.py",
     "tests/test_api.py",
     "tests/test_output_parser.py",
     "tests/test_evidence_encoding.py",

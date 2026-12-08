@@ -3,7 +3,6 @@
   "max_complexity": 10,
   "functions": {},
   "tooling": {
-    "scripts/evaluate_corpus.py::_behavior": 13,
     "scripts/evaluate_corpus.py::main": 15,
     "scripts/evaluate_corpus.py::run_pipeline": 15,
     "scripts/evaluate_end_to_end.py::evaluate": 38,
@@ -11,8 +10,6 @@
     "scripts/real_eval_budget.py::_verified_final_format": 11,
     "scripts/real_eval_budget.py::_verified_first_extension": 12,
     "scripts/real_eval_budget.py::_verified_followup": 13,
-    "scripts/resume_end_to_end.py::remaining_cases": 13,
-    "scripts/revalidate_end_to_end.py::validate_matrix": 14,
     "scripts/run_bounded_real_eval.py::main": 16,
     "scripts/smoke_graph_runtime.py::teardown_services": 13
   }

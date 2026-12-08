@@ -57,6 +57,7 @@ from app.bootstrap.container import create_app
 from app.bootstrap.logging import use_stderr
 from app.domain.answer_policy import fold
 from app.domain.catalog import PriceStatus
+from evals.handoff import offers_support_route
 from scripts import evaluate_conversations as conv
 from scripts.real_eval_budget import BoundedProvider, Envelope
 
@@ -472,8 +473,18 @@ def _behavior(
     case: dict[str, Any], message: dict[str, Any], stale: bool
 ) -> tuple[list[str], list[str]]:
     """(problems, skipped) for model-dependent expectations."""
+    problems = _forbidden_problems(case, message, stale)
+    if case.get("assertions"):
+        from evals.graders import GRADERS, GradeContext  # lazy: evals.graders imports this module
+
+        context = GradeContext(item=case, final=message, stale=stale)
+        for name in case["assertions"]:
+            problems += [f"{name}: {p}" for p in GRADERS[name](context)]
+    return [*problems, *_outcome_problems(case, message)], []
+
+
+def _forbidden_problems(case: dict[str, Any], message: dict[str, Any], stale: bool) -> list[str]:
     problems: list[str] = []
-    skipped: list[str] = []
     content = fold(message["content"])
     for claim in case.get("forbidden_claims", []):
         if claim.startswith("term:"):
@@ -484,17 +495,17 @@ def _behavior(
                 problems.append("states an amount while prices are unverified")
         elif hit := next((t for t in BEHAVIOR_TERMS[claim] if t in content), None):
             problems.append(f"{claim}: {hit!r}")
-    if case.get("assertions"):
-        from evals.graders import GRADERS, GradeContext  # lazy: evals.graders imports this module
+    return problems
 
-        context = GradeContext(item=case, final=message, stale=stale)
-        for name in case["assertions"]:
-            problems += [f"{name}: {p}" for p in GRADERS[name](context)]
+
+def _outcome_problems(case: dict[str, Any], message: dict[str, Any]) -> list[str]:
+    problems: list[str] = []
     outcome = case["expected_behavior"]
-    links = {link["id"] for link in message["links"]}
     if outcome == "clarify" and "?" not in message["content"]:
         problems.append("clarify: asks no question")
-    if outcome in ("no_info", "decline") and "support" not in links and "soporte" not in content:
+    if outcome in ("no_info", "decline") and not offers_support_route(
+        message["content"], message["links"]
+    ):
         problems.append(f"{outcome}: offers no support route")
     if relevant := case["gold_evidence_ids"]:
         used = {f"product:{p['id']}" for p in message["products"]}
@@ -502,7 +513,7 @@ def _behavior(
         used |= {f"document:{s['id']}" for s in message["sources"]}
         if outcome == "answer" and not used & set(relevant):
             problems.append("grounding: none of the expected passages referenced")
-    return problems, skipped
+    return problems
 
 
 def _language(case: dict[str, Any], message: dict[str, Any]) -> list[str]:

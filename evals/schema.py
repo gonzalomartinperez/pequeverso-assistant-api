@@ -341,6 +341,26 @@ def _clock_status_problems(item: dict[str, Any], iid: str) -> list[str]:
     return out
 
 
+def _date_problems(item: dict[str, Any], iid: str) -> list[str]:
+    """Check `created` and `last_verified` are YYYY-MM-DD dates, ordered and not in the future."""
+    parsed: dict[str, date] = {}
+    out: list[str] = []
+    for key in ("created", "last_verified"):
+        raw = str(item.get(key))
+        try:
+            if not _ISO_DATE.fullmatch(raw):
+                raise ValueError(raw)  # noqa: TRY301 - one message for both failure shapes
+            parsed[key] = date.fromisoformat(raw)
+        except ValueError:
+            out.append(f"{iid}: {key} {raw!r} is not a YYYY-MM-DD date")
+    if len(parsed) == 2:
+        if parsed["last_verified"] < parsed["created"]:
+            out.append(f"{iid}: last_verified is before created")
+        if parsed["last_verified"] > _today():
+            out.append(f"{iid}: last_verified is in the future")
+    return out
+
+
 def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> list[str]:
     iid = str(item.get("id", "?"))
     out: list[str] = _type_problems(item, iid) + _v2_problems(item, iid)
@@ -352,6 +372,7 @@ def _item_problems(item: dict[str, Any], known: set[str], catalog_sha: str) -> l
         *_evidence_problems(item, iid, known),
         *_claim_problems(item, iid, catalog_sha),
         *_clock_status_problems(item, iid),
+        *_date_problems(item, iid),
     ]
 
 
