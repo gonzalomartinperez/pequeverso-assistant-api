@@ -76,3 +76,32 @@ def test_a_legacy_client_sees_the_1_6_stream_even_with_every_flag_on(tmp_path: P
     assert [e["sequence"] for e in events] == list(range(len(events)))
     message = next(e for e in events if e["type"] == "message.completed")["message"]
     assert set(message) == LEGACY_MESSAGE_KEYS
+
+
+def test_problem_details_example_covers_every_code_and_the_envelope_pin_is_untouched() -> None:
+    import json
+
+    from app.domain.errors import FailureCode
+
+    problems = json.loads((CONTRACTS / "examples/errors.problem.json").read_text())
+    envelopes = json.loads((CONTRACTS / "examples/errors.json").read_text())
+    assert set(problems) == set(envelopes) == {code.value for code in FailureCode}
+    for code, body in problems.items():
+        # Same facts as the pinned envelope, only the representation differs (ADR-0013 mapping).
+        assert body["code"] == code == envelopes[code]["error"]["code"]
+        assert body["detail"] == envelopes[code]["error"]["message"]
+        assert body["retryable"] == envelopes[code]["error"]["retryable"]
+        assert body["instance"] == "urn:request:" + envelopes[code]["error"]["request_id"]
+    digest = hashlib.sha256((CONTRACTS / "examples/errors.json").read_bytes()).hexdigest()
+    assert digest == PINNED_1_6["examples/errors.json"]
+
+
+def test_a_consumer_that_sends_no_problem_accept_keeps_receiving_the_envelope(
+    tmp_path: Path,
+) -> None:
+    with client(tmp_path) as c:
+        for accept in (None, "*/*", "application/json, text/plain, */*"):
+            headers = {"Accept": accept} if accept else {}
+            response = c.get("/api/v1/nope", headers=headers)
+            assert response.headers["content-type"] == "application/json"
+            assert set(response.json()) == {"error"}
