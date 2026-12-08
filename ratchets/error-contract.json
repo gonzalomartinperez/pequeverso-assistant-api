@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
-  "description": "Error-contract coverage floor for the scorecard (P1). cases_driven is the number of declared 4xx/5xx statuses of the public spec that tests/test_openapi_status_sweep.py drives with a real request and validates against the declared media type and schema; unreachable_classified are declared statuses that no cheap request reaches and that carry a written reason. The scorecard counts both from the test module's own tables (nothing is estimated), is measured only when every declared error status is driven or classified, and regresses if cases_driven drops. Raise it when drivers are added; never lower it.",
-  "cases_driven": 16,
-  "unreachable_classified": 23
+  "description": "Error-contract coverage floor for the scorecard (P1). cases_driven is the number of declared 4xx/5xx statuses of the public spec that tests/test_openapi_status_sweep.py drives with a real request and validates against the declared media type and schema; the remaining declared statuses must be classified unreachable with a non-empty written reason in the same test. The scorecard counts both from the test module's own tables (nothing is estimated), is measured only when every declared error status is driven or classified, and regresses if cases_driven drops. Raise it when drivers are added; never lower it.",
+  "cases_driven": 16
 }

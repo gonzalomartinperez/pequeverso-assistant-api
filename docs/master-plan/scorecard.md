@@ -138,8 +138,9 @@ No axis reaches 95 except D1; the exit needs the owner (labels, live spend, VPS)
 ## Automatic scorecard coverage and the M6 claim (2026-12-05)
 
 `scripts/scorecard.py` now reports a criterion for every axis (D1 to D8, P1 to P6). Axes without a
-real automatic input yet carry an explicit `unmeasured` criterion (D5 open security alerts, P1
-error-contract cases, P5 and P6 consumer decoder jobs) and nothing is estimated. `scorecard.json`
+real automatic input yet carry an explicit `unmeasured` criterion (at the time of writing D5 open
+security alerts, P1 error-contract cases, P5 and P6 consumer decoder jobs; the later sections record
+which became measured) and nothing is estimated. `scorecard.json`
 has `m6_pass_claim`: `allowed` is true only when no criterion is unmeasured or regressed and every
 axis has one; otherwise `blockers` lists them. Until it is true, no document may claim that M6
 passes on automatic evidence. Measured criteria for the CI and observability axes (2026-12-06): D4 `ci_p95_to_baseline_ratio` is
@@ -187,5 +188,9 @@ Automatic axes nightly and per release. Independent evaluator agent at M3, M6 an
   `ratchets/error-contract.json`, direction min). The scorecard reads the sweep's own driver and
   `UNREACHABLE` tables, so it is deterministic. It is measured only when every declared error status
   is driven or classified unreachable with a reason; an incomplete table or an unloadable sweep is
-  `unmeasured`. The nightly full suite already runs the sweep, so a failing case fails that job.
+  `unmeasured`, and every `UNREACHABLE` entry needs a non-empty reason. The driven count comes from the
+  existing drivers; that they pass is proven by the pytest step that runs before the scorecard in the
+  nightly, so a failing case fails that job.
+- An open CodeQL alert now turns the nightly red: `open_security_alerts` has baseline 0 and
+  direction max, as intended. `open_other_tool_alerts` (other tools) is informational like OpenSSF.
 

@@ -3,16 +3,12 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from scripts import scorecard
 from scripts.scorecard import Metric
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
 
 GOLDEN_OK = {"overall": {"items": 60, "passed": 60}}
 LOAD = {  # a 2026-11-14 nightly measurement
@@ -608,3 +604,33 @@ def test_error_contract_cases_are_unmeasured_when_the_sweep_is_incomplete(
 
     monkeypatch.setattr(importlib, "import_module", boom)
     assert scorecard.error_contract_cases() is None
+
+
+def test_the_status_sweep_driver_contract_is_pinned(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import importlib
+    import inspect
+    from contextlib import ExitStack
+
+    sweep = importlib.import_module("tests.test_openapi_status_sweep")
+    assert list(inspect.signature(sweep._drivers).parameters) == ["tmp_path", "stack"]
+    with ExitStack() as stack:
+        drivers = sweep._drivers(Path("/nonexistent"), stack)
+    assert drivers
+    assert all(
+        isinstance(key, tuple) and len(key) == 2 and callable(call) for key, call in drivers.items()
+    )
+    assert all(isinstance(reason, str) and reason for reason in sweep.UNREACHABLE.values())
+    # An empty reason makes the criterion unmeasured; a load failure names the exception type.
+    monkeypatch.setitem(sweep.UNREACHABLE, next(iter(sweep.UNREACHABLE)), "")
+    assert scorecard.error_contract_cases() is None
+    monkeypatch.setattr(importlib, "import_module", lambda _name: (_ for _ in ()).throw(KeyError()))
+    assert scorecard.error_contract_cases() is None
+    assert "KeyError" in capsys.readouterr().err
+
+
+def test_other_tool_alerts_are_informational(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(scorecard, "_check_status", lambda _command: 0.0)
+    metrics = {m.name: m for m in scorecard.axis_metrics(None, None, {"codeql": 0, "other": 5})}
+    assert metrics["open_other_tool_alerts"].status == "informational"

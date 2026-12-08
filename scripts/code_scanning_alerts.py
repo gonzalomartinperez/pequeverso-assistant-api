@@ -24,6 +24,16 @@ CODEQL = "CodeQL"
 OPENSSF = "Scorecard"  # the OpenSSF Scorecard SARIF tool name
 
 
+def cause(error: subprocess.CalledProcessError) -> str:
+    """Map a failed `gh api` call to a fixed cause by HTTP status; never echo its output."""
+    match = re.search(r"HTTP (\d{3})", str(error.stderr or ""))
+    status = match[1] if match else ""
+    return {
+        "403": "HTTP 403: the token lacks security-events: read",
+        "404": "HTTP 404: code scanning is not enabled for this repository",
+    }.get(status, "gh api failed")
+
+
 def count_tools(lines: str) -> dict[str, int]:
     """Return open alert counts: CodeQL, OpenSSF Scorecard and every other tool together."""
     tools: Counter[str] = Counter()
@@ -69,10 +79,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         counts = collect(args.repo)
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f"::warning title=code scanning::alerts unavailable ({error}); left unmeasured")
+        args.out.write_text(json.dumps({"schema_version": 1, **counts}, indent=2), encoding="utf-8")
+    except subprocess.CalledProcessError as error:
+        print(
+            f"::warning title=code scanning::alerts unavailable ({cause(error)}); left unmeasured"
+        )
         return 1
-    args.out.write_text(json.dumps({"schema_version": 1, **counts}, indent=2), encoding="utf-8")
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(
+            f"::warning title=code scanning::alerts unavailable ({type(error).__name__}); "
+            "left unmeasured"
+        )
+        return 1
     print(f"open code-scanning alerts: {counts}")
     return 0
 

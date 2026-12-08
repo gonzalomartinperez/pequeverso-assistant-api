@@ -406,7 +406,7 @@ def error_contract_cases() -> float | None:
     """Count the declared error statuses driven by real requests in the status sweep test.
 
     Measured only when every declared 4xx/5xx status of the public spec is either driven or
-    classified unreachable with a reason (the sweep's own completeness check); otherwise, or when
+    classified unreachable with a non-empty reason (the sweep's own completeness check); otherwise, or when
     the sweep cannot be loaded, it is unmeasured. Deterministic: it reads the sweep's tables.
     """
     from contextlib import ExitStack
@@ -418,9 +418,11 @@ def error_contract_cases() -> float | None:
             driven = set(sweep._drivers(Path("/nonexistent"), stack))
         declared = set(sweep._error_statuses())
         classified = set(sweep.UNREACHABLE)
-    except Exception:  # an unloadable sweep is an unmeasured input, never a crash
+    except Exception as error:  # an unloadable sweep is an unmeasured input, never a crash
+        print(f"error-contract sweep unavailable ({type(error).__name__})", file=sys.stderr)
         return None
-    if driven & classified or declared != driven | classified:
+    reasons = sweep.UNREACHABLE.values()
+    if driven & classified or declared != driven | classified or not all(reasons):
         return None
     return float(len(driven))
 
@@ -494,6 +496,15 @@ def axis_metrics(
             0.0,
             "max",
             "scripts/docs_numbers.py",
+        ),
+        Metric(
+            "open_other_tool_alerts",
+            "D5",
+            _count(alerts, "other"),
+            0.0,
+            "max",
+            "open alerts of other code-scanning tools (--alerts); informational",
+            informational=True,
         ),
         Metric(
             "error_contract_cases_checked",

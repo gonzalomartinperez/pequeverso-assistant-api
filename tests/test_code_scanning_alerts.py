@@ -59,3 +59,28 @@ def test_the_api_call_is_read_only(monkeypatch: pytest.MonkeyPatch) -> None:
     assert alerts.collect("o/r")["codeql"] == 1
     assert seen[0][:4] == ["gh", "api", "--method", "GET"]
     assert "code-scanning/alerts?state=open" in " ".join(seen[0])
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected"),
+    [
+        ("gh: Forbidden (HTTP 403) secret-token-text", "HTTP 403"),
+        ("gh: Not Found (HTTP 404)", "HTTP 404"),
+        ("weird failure with HTTP 500", "gh api failed"),
+        ("", "gh api failed"),
+    ],
+)
+def test_failures_map_to_a_fixed_cause_without_echoing_stderr(stderr: str, expected: str) -> None:
+    error = subprocess.CalledProcessError(1, "gh", stderr=stderr)
+    text = alerts.cause(error)
+    assert text.startswith(expected)
+    assert "secret-token-text" not in text and "weird failure" not in text
+
+
+def test_a_write_failure_leaves_the_input_unmeasured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(alerts, "collect", lambda _repo: {"codeql": 0, "scorecard": 0, "other": 0})
+    # The output path is a directory, so the write raises OSError.
+    assert alerts.main(["collect", "--repo", "o/r", "--out", str(tmp_path)]) == 1
+    assert "IsADirectoryError" in capsys.readouterr().out
