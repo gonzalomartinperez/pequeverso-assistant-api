@@ -7,8 +7,8 @@
     "app/ai/output.py": 90.0,
     "app/ai/prompt.py": 88.0,
     "app/application/answers.py": 89.0,
-    "app/application/embedding_budget.py": 80.0,
-    "app/application/sessions.py": 88.0,
+    "app/application/embedding_budget.py": 96.0,
+    "app/application/sessions.py": 97.0,
     "app/domain/analytics_country.py": 100.0,
     "app/domain/answer_policy.py": 91.0,
     "app/domain/budget.py": 100.0,
@@ -17,11 +17,11 @@
     "app/domain/knowledge.py": 96.0,
     "app/domain/language.py": 80.0,
     "app/domain/page_claims.py": 79.0,
-    "app/domain/product_analytics.py": 86.0,
-    "app/domain/redaction.py": 80.0,
+    "app/domain/product_analytics.py": 97.0,
+    "app/domain/redaction.py": 92.0,
     "app/domain/visitor_context.py": 94.0,
     "app/domain/web_evidence.py": 86.0
   },
   "equivalent_mutants": {},
-  "baseline_note": "Raised 2026-12-05 (PVA-M6.1) from the full-scope run 47503290217 on develop 41a877a: floor(score - 1.8) because unchanged modules moved by up to 1.8 points between runs, never lowered, never below the weekly target 75 (page_claims measured 75.61 and is held at 75). Floors only rise; the PR lane breaks below max(pr_break, floor)."
+  "baseline_note": "Raised 2026-12-05 (PVA-M6.1) from the full-scope run 47503290217 on develop 41a877a: floor(score - 1.8) because unchanged modules moved by up to 1.8 points between runs, never lowered, never below the weekly target 75 (page_claims measured 75.61 and is held at 75). Floors only rise; the PR lane breaks below max(pr_break, floor). Raised again 2026-12-08 from the full-scope run 48000490804 on develop (same rule, only modules whose floor(score - 1.8) exceeded the recorded floor moved)."
 }
